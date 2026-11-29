@@ -38,7 +38,7 @@ grass_compiler = { version = "0.13", features = ["custom-builtin-fns"] }
 imagesize = "0.15"
 log = "0.4"
 md5 = "0.8"
-mrml = { version = "6", features = ["async", "parse", "render"] }
+mrml = { version = "7", features = ["async", "parse", "render"] }
 num-traits = "0.2"
 reqwest = "0.13"
 sea-orm = { version = "2", features = ["sqlx-postgres", "runtime-tokio", "macros"] }
