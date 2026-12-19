@@ -7,6 +7,7 @@ workflow:
 
 stages:
   - lint
+  - test
   - build
   - deploy
 
@@ -43,6 +44,27 @@ lint-rust:
   stage: lint
   script:
     - just lint-rust
+
+test-go:
+  extends: .base-golang
+  stage: test
+  before_script:
+    - apk add just vips-dev
+  services:
+    - name: library/postgres:18-alpine
+      alias: postgres
+  variables:
+    POSTGRES_DB: jinya
+    POSTGRES_USER: jinya
+    POSTGRES_PASSWORD: jinya
+  script:
+    - just test-go 'postgres://jinya:jinya@postgres:5432/jinya?sslmode=disable' 'localhost:1625'
+
+test-rust:
+  extends: .base-golang
+  stage: test
+  script:
+    - just test-rust
 
 build:
   extends: .base-golang

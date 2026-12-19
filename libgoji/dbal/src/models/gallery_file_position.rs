@@ -1,7 +1,7 @@
-use wasi_bridge::GalleryFile;
 use sea_orm::FromQueryResult;
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
+use wasi_bridge::GalleryFile;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq, Serialize, Deserialize)]
 #[sea_orm(table_name = "gallery_file_position")]

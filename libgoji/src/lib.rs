@@ -270,3 +270,55 @@ pub unsafe extern "C" fn free_string(ptr: *mut c_char) {
         drop(CString::from_raw(ptr));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{free_string, mailing_render_mrml_template};
+    use std::ffi::{CStr, CString, c_char};
+
+    #[test]
+    fn mailing_ffi_returns_owned_output_that_can_be_freed() {
+        let template = CString::new(
+            "<mjml><mj-body><mj-section><mj-column><mj-text>Owned output</mj-text></mj-column></mj-section></mj-body></mjml>",
+        )
+        .unwrap();
+        let mut output: *mut c_char = std::ptr::null_mut();
+
+        let status = unsafe { mailing_render_mrml_template(template.as_ptr(), &mut output) };
+
+        assert_eq!(status, 0);
+        assert!(!output.is_null());
+        let rendered = unsafe { CStr::from_ptr(output) }
+            .to_string_lossy()
+            .into_owned();
+        assert!(rendered.contains("Owned output"));
+        unsafe { free_string(output) };
+    }
+
+    #[test]
+    fn mailing_ffi_reports_parse_and_utf8_errors_without_output() {
+        let invalid_mjml = CString::new("<mjml>").unwrap();
+        let sentinel_output = CString::new("sentinel").unwrap().into_raw();
+        let mut parse_error_output = sentinel_output;
+
+        let parse_status =
+            unsafe { mailing_render_mrml_template(invalid_mjml.as_ptr(), &mut parse_error_output) };
+
+        assert_eq!(parse_status, 2);
+        assert!(parse_error_output.is_null());
+        unsafe { free_string(sentinel_output) };
+
+        let invalid_utf8 = [0xff_u8, 0];
+        let mut utf8_error_output: *mut c_char = std::ptr::null_mut();
+        let utf8_status = unsafe {
+            mailing_render_mrml_template(
+                invalid_utf8.as_ptr().cast::<c_char>(),
+                &mut utf8_error_output,
+            )
+        };
+
+        assert_eq!(utf8_status, 1);
+        assert!(utf8_error_output.is_null());
+        unsafe { free_string(std::ptr::null_mut()) };
+    }
+}

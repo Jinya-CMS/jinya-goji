@@ -1,8 +1,8 @@
 use crate::compiler::Config;
 use grass_compiler::sass_value::QuoteKind;
 use grass_compiler::{
-    sass_value::{ArgumentResult, Value}, Builtin, Options, OutputStyle, Result as SassResult,
-    Visitor,
+    Builtin, Options, OutputStyle, Result as SassResult, Visitor,
+    sass_value::{ArgumentResult, Value},
 };
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -24,11 +24,11 @@ fn jinya_asset(mut args: ArgumentResult, _: &mut Visitor) -> SassResult<Value> {
 
     let context = SASS_COMPILE_CONTEXT
         .with(|context| context.borrow().clone())
-        .ok_or_else(|| std::io::Error::other("Sass compile context not set"))?;
+        .ok_or_else(|| ("Sass compile context not set", args.span()))?;
 
     if let Value::String(asset_name, _) = args.get_err(0, "asset")? {
         if !context.assets.contains(&asset_name) {
-            return Err(std::io::Error::other(format!("Asset {asset_name} does not exist")).into());
+            return Err((format!("Asset {asset_name} does not exist"), args.span()).into());
         }
 
         Ok(Value::String(
@@ -37,9 +37,10 @@ fn jinya_asset(mut args: ArgumentResult, _: &mut Visitor) -> SassResult<Value> {
                 context.theme_name
             ),
             QuoteKind::Quoted,
-        ).unquote())
+        )
+        .unquote())
     } else {
-        Err(std::io::Error::other("Asset name not given").into())
+        Err(("Asset name not given", args.span()).into())
     }
 }
 
@@ -88,7 +89,7 @@ async fn compile_file(
     let filename = stylesheet_path.file_stem().unwrap_or(OsStr::new(file));
     let hash = md5::compute(&compiled);
 
-    let cached_name = format!("{}.{hash:x}.css", filename.to_string_lossy(), );
+    let cached_name = format!("{}.{hash:x}.css", filename.to_string_lossy(),);
 
     Ok((cached_name, compiled))
 }
@@ -110,4 +111,125 @@ pub async fn compile_scss(
     }
 
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compile_file;
+    use crate::compiler::{Config, Styles};
+    use std::collections::HashMap;
+
+    fn config(assets: &[&str]) -> Config {
+        Config {
+            styles: Styles { files: Vec::new() },
+            assets: assets
+                .iter()
+                .map(|asset| ((*asset).to_owned(), String::new()))
+                .collect(),
+            scripts: Vec::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn compiles_stylesheet_with_theme_asset_url_and_variables() {
+        let theme_directory = tempfile::tempdir().unwrap();
+        tokio::fs::write(
+            theme_directory.path().join("style.scss"),
+            ".logo { background-image: jinya-asset(\"logo.svg\"); color: $brand; }",
+        )
+        .await
+        .unwrap();
+        let variables = HashMap::from([(String::from("$brand"), String::from("#123456"))]);
+
+        let (filename, css) = compile_file(
+            "sample-theme",
+            theme_directory.path(),
+            &config(&["logo.svg"]),
+            "style.scss",
+            &variables,
+        )
+        .await
+        .unwrap();
+
+        assert!(filename.starts_with("style."));
+        assert!(filename.ends_with(".css"));
+        assert!(css.contains("/jinya-content/themes/sample-theme/asset/logo.svg"));
+        assert!(css.contains("#123456"));
+    }
+
+    #[tokio::test]
+    async fn rejects_references_to_missing_assets() {
+        let theme_directory = tempfile::tempdir().unwrap();
+        tokio::fs::write(
+            theme_directory.path().join("style.scss"),
+            ".logo { background-image: jinya-asset(\"missing.svg\"); }",
+        )
+        .await
+        .unwrap();
+
+        let result = compile_file(
+            "sample-theme",
+            theme_directory.path(),
+            &config(&[]),
+            "style.scss",
+            &HashMap::new(),
+        )
+        .await;
+
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Asset missing.svg does not exist")
+        );
+    }
+
+    #[tokio::test]
+    async fn rejects_non_string_asset_names() {
+        let theme_directory = tempfile::tempdir().unwrap();
+        tokio::fs::write(
+            theme_directory.path().join("style.scss"),
+            ".logo { background-image: jinya-asset(123); }",
+        )
+        .await
+        .unwrap();
+
+        let result = compile_file(
+            "sample-theme",
+            theme_directory.path(),
+            &config(&[]),
+            "style.scss",
+            &HashMap::new(),
+        )
+        .await;
+
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Asset name not given")
+        );
+    }
+
+    #[tokio::test]
+    async fn reports_invalid_scss() {
+        let theme_directory = tempfile::tempdir().unwrap();
+        tokio::fs::write(
+            theme_directory.path().join("style.scss"),
+            ".logo { color: }",
+        )
+        .await
+        .unwrap();
+
+        let result = compile_file(
+            "sample-theme",
+            theme_directory.path(),
+            &config(&[]),
+            "style.scss",
+            &HashMap::new(),
+        )
+        .await;
+
+        assert!(result.is_err());
+    }
 }

@@ -87,6 +87,40 @@ async fn get_blog_post(path: &str) -> Option<BlogPost> {
     dbal::blog_post::find_by_slug(&slug).await
 }
 
+#[cfg(test)]
+mod tests {
+    use super::parse_blog_path;
+
+    #[test]
+    fn parses_blog_path_with_bounded_date_components() {
+        assert_eq!(
+            parse_blog_path("/1970/1/1/first-post/"),
+            Some(String::from("first-post"))
+        );
+        assert_eq!(
+            parse_blog_path("9999/12/31/last-post"),
+            Some(String::from("last-post"))
+        );
+    }
+
+    #[test]
+    fn rejects_out_of_range_dates_and_malformed_paths() {
+        for path in [
+            "1969/1/1/post",
+            "10000/1/1/post",
+            "2024/0/1/post",
+            "2024/13/1/post",
+            "2024/1/0/post",
+            "2024/1/32/post",
+            "2024/1/post",
+            "2024/1/1/post/extra",
+            "year/1/1/post",
+        ] {
+            assert_eq!(parse_blog_path(path), None, "unexpectedly accepted {path}");
+        }
+    }
+}
+
 pub async fn handle_request(uri: &str, is_api: bool) -> (StatusCode, String) {
     let theme = match dbal::theme::get_active_theme().await {
         Ok(theme) => theme,

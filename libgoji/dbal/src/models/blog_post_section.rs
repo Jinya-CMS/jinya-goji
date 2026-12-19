@@ -1,6 +1,6 @@
+use crate::models::{BlogPostSection, blog_post_section};
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
-use crate::models::{blog_post_section, BlogPostSection};
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq, Serialize, Deserialize)]
 #[sea_orm(table_name = "blog_post_section")]

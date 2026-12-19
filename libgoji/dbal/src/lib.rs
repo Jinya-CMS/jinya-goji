@@ -105,21 +105,25 @@ macro_rules! find_by_theme {
     };
 }
 
-pub async fn select(query: String) -> Vec<BTreeMap<String, String>> {
+fn is_allowed_select(query: &str) -> bool {
     let queries = sql_query_analyzer::query::parse_queries(&query, SqlDialect::PostgreSQL)
         .unwrap_or_default();
     if queries.is_empty() || queries.len() > 1 {
-        return vec![];
+        return false;
     }
 
     let first = queries.first().unwrap();
-    if first.query_type != QueryType::Select {
-        return vec![];
+    if first.kind != QueryType::Select {
+        return false;
     }
 
-    if first.tables.iter().any(|table| {
+    !first.tables.iter().any(|table| {
         table == "api_key" || table == "known_device" || table == "jinya_configuration"
-    }) {
+    })
+}
+
+pub async fn select(query: String) -> Vec<BTreeMap<String, String>> {
+    if !is_allowed_select(&query) {
         return vec![];
     }
 
@@ -140,4 +144,30 @@ pub async fn select(query: String) -> Vec<BTreeMap<String, String>> {
     }
 
     vec![]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_allowed_select;
+
+    #[test]
+    fn accepts_single_select_from_an_allowed_table() {
+        assert!(is_allowed_select("SELECT id FROM blog_post"));
+    }
+
+    #[test]
+    fn rejects_selects_from_protected_tables() {
+        for table in ["api_key", "known_device", "jinya_configuration"] {
+            assert!(!is_allowed_select(&format!("SELECT * FROM {table}")));
+        }
+    }
+
+    #[test]
+    fn rejects_non_select_malformed_and_multiple_statements() {
+        assert!(!is_allowed_select("DELETE FROM blog_post"));
+        assert!(!is_allowed_select("SELECT FROM"));
+        assert!(!is_allowed_select(
+            "SELECT id FROM blog_post; SELECT id FROM user"
+        ));
+    }
 }

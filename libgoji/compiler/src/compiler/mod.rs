@@ -38,6 +38,63 @@ async fn clear_cache_directory(cache_directory: &PathBuf) -> anyhow::Result<()> 
     Ok(())
 }
 
+#[cfg(test)]
+mod tests {
+    use super::{CacheFile, Config, clear_cache_directory};
+    use std::path::PathBuf;
+
+    #[test]
+    fn parses_theme_configuration() {
+        let yaml = "styles:\n  files:\n    - main.scss\nassets:\n  logo.svg: logo.svg\nscripts:\n  - app.js\n";
+        let config: Config = yaml_serde::from_str(yaml).unwrap();
+
+        assert_eq!(config.styles.files, ["main.scss"]);
+        assert_eq!(config.assets["logo.svg"], "logo.svg");
+        assert_eq!(config.scripts, ["app.js"]);
+        assert!(yaml_serde::from_str::<Config>("styles: []").is_err());
+    }
+
+    #[tokio::test]
+    async fn clears_cached_styles_and_scripts_but_preserves_unlisted_files() {
+        let cache_directory = tempfile::tempdir().unwrap();
+        for filename in ["style.css", "script.js", "unlisted.txt"] {
+            tokio::fs::write(cache_directory.path().join(filename), "cached")
+                .await
+                .unwrap();
+        }
+
+        let cache_file = CacheFile {
+            styles: vec![String::from("style.css"), String::from("missing.css")],
+            scripts: vec![String::from("script.js")],
+        };
+        let cache_contents = yaml_serde::to_string(&cache_file).unwrap();
+        tokio::fs::write(
+            cache_directory.path().join("cache-status.yaml"),
+            cache_contents,
+        )
+        .await
+        .unwrap();
+
+        clear_cache_directory(&PathBuf::from(cache_directory.path()))
+            .await
+            .unwrap();
+
+        assert!(!cache_directory.path().join("style.css").exists());
+        assert!(!cache_directory.path().join("script.js").exists());
+        assert!(cache_directory.path().join("unlisted.txt").exists());
+        assert!(cache_directory.path().join("cache-status.yaml").exists());
+    }
+
+    #[tokio::test]
+    async fn reports_missing_cache_status_file() {
+        let cache_directory = tempfile::tempdir().unwrap();
+
+        let result = clear_cache_directory(&PathBuf::from(cache_directory.path())).await;
+
+        assert!(result.is_err());
+    }
+}
+
 pub async fn compile_theme(theme_id: i32) -> anyhow::Result<()> {
     log::info!("Handle compile request for theme {theme_id}");
     let db_theme = get_theme(theme_id).await?;

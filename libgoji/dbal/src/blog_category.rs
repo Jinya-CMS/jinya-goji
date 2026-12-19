@@ -1,9 +1,9 @@
 use crate::models::BlogPost;
 use crate::models::blog_category::BlogCategoryPath;
+use crate::{db, find_by_theme, find_entity, models};
 use sea_orm::ColumnTrait;
 use sea_orm::QueryFilter;
 use sea_orm::{DbBackend, EntityTrait, FromQueryResult, Statement};
-use crate::{db, find_by_theme, find_entity, models};
 
 find_entity!(blog_category, BlogCategory);
 
@@ -34,14 +34,14 @@ where category_id in (select id from category_cte)
 order by id
         "#;
 
-     BlogPost::find_by_statement(Statement::from_sql_and_values(
+        BlogPost::find_by_statement(Statement::from_sql_and_values(
             DbBackend::Postgres,
             query,
             vec![id.into()],
         ))
-            .all(db().await.ok()?)
-            .await
-            .ok()
+        .all(db().await.ok()?)
+        .await
+        .ok()
     } else {
         models::blog_post::Entity::find()
             .filter(models::blog_post::Column::CategoryId.eq(id))

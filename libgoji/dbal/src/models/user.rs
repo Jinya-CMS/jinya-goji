@@ -1,6 +1,6 @@
-use wasi_bridge;
 use sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
+use wasi_bridge;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq, Serialize, Deserialize)]
 #[sea_orm(table_name = "users")]

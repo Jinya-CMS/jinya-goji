@@ -168,3 +168,50 @@ impl From<wasi_bridge::MenuItem> for Model {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Model;
+
+    fn model_with_route(route: Option<&str>) -> Model {
+        Model {
+            id: 1,
+            position: 2,
+            menu_id: Some(3),
+            parent_id: Some(4),
+            title: String::from("Menu item"),
+            route: route.map(str::to_owned),
+            highlighted: Some(true),
+            artist_id: None,
+            gallery_id: Some(5),
+            modern_page_id: None,
+            classic_page_id: None,
+            blog_category_id: None,
+            blog_home_page: Some(false),
+        }
+    }
+
+    #[test]
+    fn normalizes_routes_when_converting_from_wasi() {
+        for (route, expected) in [
+            (Some("about"), Some("/about")),
+            (Some("/about"), Some("/about")),
+            (Some(""), Some("/")),
+            (None, None),
+        ] {
+            let wasi: wasi_bridge::MenuItem = model_with_route(route).into();
+            assert_eq!(wasi.menu_id, Some(3));
+            assert_eq!(wasi.parent_id, Some(4));
+            let model: Model = wasi.into();
+
+            assert_eq!(model.route.as_deref(), expected);
+            assert_eq!(model.id, 1);
+            assert_eq!(model.position, 2);
+            assert_eq!(model.title, "Menu item");
+            assert_eq!(model.gallery_id, Some(5));
+            assert_eq!(model.highlighted, Some(true));
+            assert_eq!(model.menu_id, None);
+            assert_eq!(model.parent_id, None);
+        }
+    }
+}

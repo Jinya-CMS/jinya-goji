@@ -33,6 +33,24 @@ compile-themes:
 		fi \
 	done
 
+test-themes:
+	for theme in themes/*; do \
+		if [ -f "$theme/Cargo.toml" ]; then \
+			(cd "$theme" && just test) || exit $?; \
+		fi \
+	done
+
+# Set TEST_EXTERNAL_SMTP=1 to also test the specified SMTP server.
+test-go $connection_string="postgres://jinya:jinya@localhost:5339/jinya?sslmode=disable" $email_server="localhost:1625": build-rust
+	email_host="${email_server%:*}"; \
+	email_port="${email_server##*:}"; \
+	DATABASE_URL="$connection_string" MAILER_HOST="$email_host" MAILER_PORT="$email_port" go test -count=1 ./...
+
+test-rust:
+	cd libgoji && cargo test --workspace
+
+test: test-go test-rust test-themes
+
 prepare-documentation:
 	cd docs && bun install
 

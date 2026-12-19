@@ -8,6 +8,15 @@ services:
       POSTGRES_USER: jinya
     ports:
       - 5439:5432
+  jinya-postgres-tests:
+    image: library/postgres:18-alpine
+    environment:
+      POSTGRES_DB: jinya
+      POSTGRES_PASSWORD: jinya
+      POSTGRES_ROOT_PASSWORD: jinya
+      POSTGRES_USER: jinya
+    ports:
+      - 5339:5432
   jinya-mailer:
     image: axllent/mailpit:latest
     environment:

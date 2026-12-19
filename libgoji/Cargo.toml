@@ -44,9 +44,12 @@ reqwest = "0.13"
 sea-orm = { version = "2", features = ["sqlx-postgres", "runtime-tokio", "macros"] }
 serde = "1"
 serde_json = "1"
-sql_query_analyzer = "0.16"
-swc = "84"
-swc_common = { version = "*", features = ["tty-emitter"] }
+sql_query_analyzer = "0.17"
+swc_next_allocator = "0.11"
+swc_next_ecma_ast = "0.11"
+swc_next_ecma_codegen = "0.11"
+swc_next_ecma_parser = "0.11"
+swc_next_ecma_minifier = "0.11"
 tokio = { version = "1", features = ["full"] }
 url = "2"
 wasmtime = { version = "*", features = ["anyhow", "component-model", "cranelift", "runtime", "compile-time-builtins"] }
