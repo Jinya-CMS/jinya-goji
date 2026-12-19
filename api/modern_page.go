@@ -34,8 +34,7 @@ func getModernPageById(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page, err := database.FindModernPageById(id)
-	if err != nil {
-		sendError("Modern page not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(page, "Modern page not found", encoder, w, err) {
 		return
 	}
 
@@ -87,8 +86,7 @@ func updateModernPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page, err := database.FindModernPageById(id)
-	if err != nil {
-		sendError("Modern page not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(page, "Modern page not found", encoder, w, err) {
 		return
 	}
 
@@ -131,8 +129,7 @@ func deleteModernPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page, err := database.FindModernPageById(id)
-	if err != nil {
-		sendError("Modern page not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(page, "Modern page not found", encoder, w, err) {
 		return
 	}
 
@@ -156,8 +153,7 @@ func getModernPageSections(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page, err := database.FindModernPageById(id)
-	if err != nil {
-		sendError("Modern page not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(page, "Modern page not found", encoder, w, err) {
 		return
 	}
 
@@ -218,16 +214,18 @@ func updateModernPageSections(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if section.Gallery != nil {
-			if _, err = database.FindGalleryById(*section.Gallery); err != nil {
-				sendError(fmt.Sprintf("Gallery %d not found", *section.Gallery), http.StatusConflict, encoder, w, err)
+			gallery, lookupErr := database.FindGalleryById(*section.Gallery)
+			if lookupErr != nil || gallery == nil {
+				sendError(fmt.Sprintf("Gallery %d not found", *section.Gallery), http.StatusConflict, encoder, w, lookupErr)
 				return
 			}
 
 			s.GalleryId = section.Gallery
 		}
 		if section.File != nil {
-			if _, err = database.FindFileById(*section.File); err != nil {
-				sendError(fmt.Sprintf("File %d not found", *section.File), http.StatusConflict, encoder, w, err)
+			file, lookupErr := database.FindFileById(*section.File)
+			if lookupErr != nil || file == nil {
+				sendError(fmt.Sprintf("File %d not found", *section.File), http.StatusConflict, encoder, w, lookupErr)
 				return
 			}
 

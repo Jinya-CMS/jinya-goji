@@ -21,7 +21,9 @@ func serveConvertedImage(targetPath string, targetWidth *int, targetFileType *vi
 	if err != nil {
 		slog.Error("Error loading image", "error", err)
 		http.Error(w, "Error loading image", http.StatusInternalServerError)
+		return
 	}
+	defer image.Close()
 
 	slog.Debug("Determine image size", "path", targetPath)
 	if targetWidth != nil && *targetWidth < 7680 {
@@ -64,12 +66,10 @@ func serveConvertedImage(targetPath string, targetWidth *int, targetFileType *vi
 		return
 	}
 
-	if err == nil {
-		result, _, err = image.ExportNative()
-		if err != nil {
-			http.Error(w, "Unsupported image type", http.StatusInternalServerError)
-			return
-		}
+	if err != nil {
+		slog.Error("Failed to export image", "path", targetPath, "error", err)
+		http.Error(w, "Failed to export image", http.StatusInternalServerError)
+		return
 	}
 
 	w.Header().Set("Content-Type", "image/"+vips.ImageTypes[imgType])

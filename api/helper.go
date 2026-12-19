@@ -35,6 +35,15 @@ func BodyFromRequest(r *http.Request, requiredFields ...string) (*Body, error) {
 	return new(Body{data: body}), nil
 }
 
+func sendNotFoundIfNil[T any](entity *T, message string, encoder *json.Encoder, w http.ResponseWriter, err error) bool {
+	if err != nil || entity == nil {
+		sendError(message, http.StatusNotFound, encoder, w, err)
+		return true
+	}
+
+	return false
+}
+
 func GetFromBody[T any](body *Body, key string) (*T, bool) {
 	res, ok := body.data[key]
 	if ok {

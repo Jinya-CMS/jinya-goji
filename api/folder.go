@@ -62,8 +62,7 @@ func updateFolder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	folder, err := database.FindFolderById(id)
-	if err != nil {
-		sendError("Folder not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(folder, "Folder not found", encoder, w, err) {
 		return
 	}
 
@@ -103,8 +102,7 @@ func deleteFolder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	folder, err := database.FindFolderById(id)
-	if err != nil {
-		sendError("Folder not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(folder, "Folder not found", encoder, w, err) {
 		return
 	}
 

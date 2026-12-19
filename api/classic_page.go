@@ -33,8 +33,7 @@ func getClassicPageById(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page, err := database.FindClassicPageById(id)
-	if err != nil {
-		sendError("Classic page not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(page, "Classic page not found", encoder, w, err) {
 		return
 	}
 
@@ -89,8 +88,7 @@ func updateClassicPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page, err := database.FindClassicPageById(id)
-	if err != nil {
-		sendError("Classic page not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(page, "Classic page not found", encoder, w, err) {
 		return
 	}
 
@@ -136,8 +134,7 @@ func deleteClassicPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	page, err := database.FindClassicPageById(id)
-	if err != nil {
-		sendError("Classic page not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(page, "Classic page not found", encoder, w, err) {
 		return
 	}
 

@@ -32,8 +32,7 @@ func getBlogCategoryById(w http.ResponseWriter, r *http.Request) {
 	}
 
 	category, err := database.FindBlogCategoryById(id)
-	if err != nil {
-		sendError("Blog category not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(category, "Blog category not found", encoder, w, err) {
 		return
 	}
 
@@ -57,8 +56,9 @@ func createBlogCategory(w http.ResponseWriter, r *http.Request) {
 		category.Description = description
 	}
 	if parentId, ok := GetIntFromBody(body, "parentId"); ok {
-		if _, err = database.FindBlogCategoryById(parentId); err != nil {
-			sendError("Parent category not found", http.StatusConflict, encoder, w, err)
+		parent, lookupErr := database.FindBlogCategoryById(parentId)
+		if lookupErr != nil || parent == nil {
+			sendError("Parent category not found", http.StatusConflict, encoder, w, lookupErr)
 			return
 		}
 
@@ -98,8 +98,7 @@ func updateBlogCategory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	category, err := database.FindBlogCategoryById(id)
-	if err != nil {
-		sendError("Blog category not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(category, "Blog category not found", encoder, w, err) {
 		return
 	}
 
@@ -116,8 +115,9 @@ func updateBlogCategory(w http.ResponseWriter, r *http.Request) {
 		category.Description = description
 	}
 	if parentId, ok := GetIntFromBody(body, "parentId"); ok {
-		if _, err = database.FindBlogCategoryById(parentId); err != nil {
-			sendError("Parent category not found", http.StatusConflict, encoder, w, err)
+		parent, lookupErr := database.FindBlogCategoryById(parentId)
+		if lookupErr != nil || parent == nil {
+			sendError("Parent category not found", http.StatusConflict, encoder, w, lookupErr)
 			return
 		}
 
@@ -156,8 +156,7 @@ func deleteBlogCategory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	category, err := database.FindBlogCategoryById(id)
-	if err != nil {
-		sendError("Blog category not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(category, "Blog category not found", encoder, w, err) {
 		return
 	}
 
@@ -181,8 +180,7 @@ func getPostsByCategory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	category, err := database.FindBlogCategoryById(id)
-	if err != nil {
-		sendError("Blog category not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(category, "Blog category not found", encoder, w, err) {
 		return
 	}
 

@@ -36,8 +36,7 @@ func getBlogPostById(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post, err := database.FindBlogPostById(id)
-	if err != nil {
-		sendError("Blog post not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(post, "Blog post not found", encoder, w, err) {
 		return
 	}
 
@@ -114,16 +113,18 @@ func createBlogPost(w http.ResponseWriter, r *http.Request) {
 		post.Slug = *slug
 	}
 	if category, ok := GetIntFromBody(body, "categoryId"); ok {
-		if _, err = database.FindBlogCategoryById(category); err != nil {
-			sendError("Category not found", http.StatusConflict, encoder, w, err)
+		categoryRecord, lookupErr := database.FindBlogCategoryById(category)
+		if lookupErr != nil || categoryRecord == nil {
+			sendError("Category not found", http.StatusConflict, encoder, w, lookupErr)
 			return
 		}
 
 		post.CategoryId = &category
 	}
 	if headerImage, ok := GetIntFromBody(body, "headerImageId"); ok {
-		if _, err = database.FindFileById(headerImage); err != nil {
-			sendError("Header image not found", http.StatusConflict, encoder, w, err)
+		file, lookupErr := database.FindFileById(headerImage)
+		if lookupErr != nil || file == nil {
+			sendError("Header image not found", http.StatusConflict, encoder, w, lookupErr)
 			return
 		}
 
@@ -159,8 +160,7 @@ func updateBlogPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post, err := database.FindBlogPostById(id)
-	if err != nil {
-		sendError("Blog post not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(post, "Blog post not found", encoder, w, err) {
 		return
 	}
 
@@ -177,16 +177,18 @@ func updateBlogPost(w http.ResponseWriter, r *http.Request) {
 		post.Slug = *slug
 	}
 	if category, ok := GetIntFromBody(body, "categoryId"); ok {
-		if _, err = database.FindBlogCategoryById(category); err != nil {
-			sendError("Category not found", http.StatusConflict, encoder, w, err)
+		categoryRecord, lookupErr := database.FindBlogCategoryById(category)
+		if lookupErr != nil || categoryRecord == nil {
+			sendError("Category not found", http.StatusConflict, encoder, w, lookupErr)
 			return
 		}
 
 		post.CategoryId = &category
 	}
 	if headerImage, ok := GetIntFromBody(body, "headerImageId"); ok {
-		if _, err = database.FindFileById(headerImage); err != nil {
-			sendError("Header image not found", http.StatusConflict, encoder, w, err)
+		file, lookupErr := database.FindFileById(headerImage)
+		if lookupErr != nil || file == nil {
+			sendError("Header image not found", http.StatusConflict, encoder, w, lookupErr)
 			return
 		}
 
@@ -227,8 +229,7 @@ func deleteBlogPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post, err := database.FindBlogPostById(id)
-	if err != nil {
-		sendError("Blog post not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(post, "Blog post not found", encoder, w, err) {
 		return
 	}
 
@@ -252,8 +253,7 @@ func getBlogPostSections(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post, err := database.FindBlogPostById(id)
-	if err != nil {
-		sendError("Blog post not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(post, "Blog post not found", encoder, w, err) {
 		return
 	}
 
@@ -278,8 +278,7 @@ func updateBlogPostSections(w http.ResponseWriter, r *http.Request) {
 	}
 
 	post, err := database.FindBlogPostById(id)
-	if err != nil {
-		sendError("Blog post not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(post, "Blog post not found", encoder, w, err) {
 		return
 	}
 

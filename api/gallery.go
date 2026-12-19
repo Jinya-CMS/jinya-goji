@@ -34,8 +34,7 @@ func getGalleryById(w http.ResponseWriter, r *http.Request) {
 	}
 
 	gallery, err := database.FindGalleryById(id)
-	if err != nil {
-		sendError("Gallery not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(gallery, "Gallery not found", encoder, w, err) {
 		return
 	}
 
@@ -101,8 +100,7 @@ func updateGallery(w http.ResponseWriter, r *http.Request) {
 	}
 
 	gallery, err := database.FindGalleryById(id)
-	if err != nil {
-		sendError("Gallery not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(gallery, "Gallery not found", encoder, w, err) {
 		return
 	}
 
@@ -156,8 +154,7 @@ func deleteGallery(w http.ResponseWriter, r *http.Request) {
 	}
 
 	gallery, err := database.FindGalleryById(id)
-	if err != nil {
-		sendError("Gallery not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(gallery, "Gallery not found", encoder, w, err) {
 		return
 	}
 
@@ -181,8 +178,7 @@ func getGalleryFiles(w http.ResponseWriter, r *http.Request) {
 	}
 
 	gallery, err := database.FindGalleryById(id)
-	if err != nil {
-		sendError("Gallery not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(gallery, "Gallery not found", encoder, w, err) {
 		return
 	}
 
@@ -206,8 +202,7 @@ func addFileToGallery(w http.ResponseWriter, r *http.Request) {
 	}
 
 	gallery, err := database.FindGalleryById(id)
-	if err != nil {
-		sendError("Gallery not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(gallery, "Gallery not found", encoder, w, err) {
 		return
 	}
 
@@ -223,8 +218,7 @@ func addFileToGallery(w http.ResponseWriter, r *http.Request) {
 
 	if file, ok := GetIntFromBody(body, "file"); ok {
 		file, err := database.FindFileById(file)
-		if err != nil {
-			sendError("File not found", http.StatusNotFound, encoder, w, err)
+		if sendNotFoundIfNil(file, "File not found", encoder, w, err) {
 			return
 		}
 
@@ -268,14 +262,12 @@ func updateGalleryFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	gallery, err := database.FindGalleryById(id)
-	if err != nil {
-		sendError("Gallery not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(gallery, "Gallery not found", encoder, w, err) {
 		return
 	}
 
 	galleryFilePosition, err := database.FindGalleryFilePositionByPosition(gallery.Id, position)
-	if err != nil {
-		sendError("Gallery file not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(galleryFilePosition, "Gallery file not found", encoder, w, err) {
 		return
 	}
 
@@ -318,14 +310,12 @@ func deleteGalleryFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	gallery, err := database.FindGalleryById(id)
-	if err != nil {
-		sendError("Gallery not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(gallery, "Gallery not found", encoder, w, err) {
 		return
 	}
 
 	galleryFilePosition, err := database.FindGalleryFilePositionByPosition(gallery.Id, position)
-	if err != nil {
-		sendError("Gallery file not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(galleryFilePosition, "Gallery file not found", encoder, w, err) {
 		return
 	}
 

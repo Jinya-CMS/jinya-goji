@@ -61,8 +61,7 @@ func updateFileTag(w http.ResponseWriter, r *http.Request) {
 	}
 
 	fileTag, err := database.FindFileTagById(id)
-	if err != nil {
-		sendError("File tag not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(fileTag, "File tag not found", encoder, w, err) {
 		return
 	}
 
@@ -96,8 +95,7 @@ func deleteFileTag(w http.ResponseWriter, r *http.Request) {
 	}
 
 	fileTag, err := database.FindFileTagById(id)
-	if err != nil {
-		sendError("Tag not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(fileTag, "Tag not found", encoder, w, err) {
 		return
 	}
 

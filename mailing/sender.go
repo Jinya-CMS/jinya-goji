@@ -27,7 +27,7 @@ func sendEmailByRequest(plainBody, htmlBody, subject, to string) error {
 func sendEmail(message *mail.Msg, subject string, plainBody string, htmlBody string) error {
 	message.Subject(subject)
 	message.SetBodyString(mail.TypeTextPlain, plainBody)
-	message.SetBodyString(mail.TypeTextHTML, htmlBody)
+	message.AddAlternativeString(mail.TypeTextHTML, htmlBody)
 
 	senderHost := configuration.GetString("mailer", "host", "")
 	senderUser := configuration.GetString("mailer", "username", "")

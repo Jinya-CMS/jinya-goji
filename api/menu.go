@@ -32,8 +32,7 @@ func getMenuById(w http.ResponseWriter, r *http.Request) {
 	}
 
 	menu, err := database.FindMenuById(id)
-	if err != nil {
-		sendError("Menu not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(menu, "Menu not found", encoder, w, err) {
 		return
 	}
 
@@ -87,8 +86,7 @@ func updateMenu(w http.ResponseWriter, r *http.Request) {
 	}
 
 	menu, err := database.FindMenuById(id)
-	if err != nil {
-		sendError("Menu not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(menu, "Menu not found", encoder, w, err) {
 		return
 	}
 
@@ -105,7 +103,7 @@ func updateMenu(w http.ResponseWriter, r *http.Request) {
 		menu.Logo = &logo
 	}
 
-	err = menu.Create()
+	err = menu.Update()
 	if err != nil {
 		switch detectErrorType(err) {
 		case errorTypeUnique:
@@ -120,8 +118,7 @@ func updateMenu(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	w.WriteHeader(http.StatusCreated)
-	encoder.Encode(&menu)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func deleteMenu(w http.ResponseWriter, r *http.Request) {
@@ -135,8 +132,7 @@ func deleteMenu(w http.ResponseWriter, r *http.Request) {
 	}
 
 	menu, err := database.FindMenuById(id)
-	if err != nil {
-		sendError("Menu not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(menu, "Menu not found", encoder, w, err) {
 		return
 	}
 
@@ -145,6 +141,8 @@ func deleteMenu(w http.ResponseWriter, r *http.Request) {
 		sendError("Failed to delete menu", http.StatusInternalServerError, encoder, w, err)
 		return
 	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func getMenuItems(w http.ResponseWriter, r *http.Request) {
@@ -158,8 +156,7 @@ func getMenuItems(w http.ResponseWriter, r *http.Request) {
 	}
 
 	menu, err := database.FindMenuById(id)
-	if err != nil {
-		sendError("Menu not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(menu, "Menu not found", encoder, w, err) {
 		return
 	}
 
@@ -223,8 +220,7 @@ func updateMenuItems(w http.ResponseWriter, r *http.Request) {
 	}
 
 	menu, err := database.FindMenuById(id)
-	if err != nil {
-		sendError("Menu not found", http.StatusNotFound, encoder, w, err)
+	if sendNotFoundIfNil(menu, "Menu not found", encoder, w, err) {
 		return
 	}
 
