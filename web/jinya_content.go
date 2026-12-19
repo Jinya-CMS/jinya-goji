@@ -2,7 +2,6 @@ package web
 
 import (
 	"log/slog"
-	"math"
 	"net/http"
 	"os"
 	"path"
@@ -10,79 +9,72 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/davidbyttow/govips/v2/vips"
 	"github.com/gorilla/mux"
-	"github.com/h2non/bimg"
 	"jinya.de/goji/database"
 	"jinya.de/goji/storage"
 )
 
-func serveConvertedImage(targetPath string, targetWidth *int, targetFileType *bimg.ImageType, w http.ResponseWriter) {
+func serveConvertedImage(targetPath string, targetWidth *int, targetFileType *vips.ImageType, w http.ResponseWriter) {
 	slog.Debug("Read image file into buffer", "path", targetPath)
-	buffer, err := os.ReadFile(targetPath)
+	image, err := vips.LoadImageFromFile(targetPath, vips.NewImportParams())
 	if err != nil {
-		slog.Warn("Error reading file", "path", targetPath, "err", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+		slog.Error("Error loading image", "error", err)
+		http.Error(w, "Error loading image", http.StatusInternalServerError)
 	}
-
-	newImage := bimg.NewImage(buffer)
 
 	slog.Debug("Determine image size", "path", targetPath)
-	size, err := newImage.Size()
-	if err != nil {
-		slog.Warn("Error getting image size", "path", targetPath, "err", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	result := buffer
-
 	if targetWidth != nil && *targetWidth < 7680 {
-		slog.Debug("Calculate the image aspect ratio and calculate the target width", "path", targetPath)
-		ratio := float64(size.Width) / float64(size.Height)
-		targetHeight := int(math.Round(float64(*targetWidth) / ratio))
+		slog.Debug("Calculate the image scale factor", "path", targetPath)
+		scaleFactor := float64(*targetWidth) / float64(image.Width())
 
-		slog.Debug("Calculated the target width, resizing now", "width", targetWidth, "height", targetHeight, "ratio", ratio)
-		resized, err := newImage.Resize(*targetWidth, targetHeight)
+		slog.Debug("Calculated the scale factor, resizing now", "width", targetWidth, "scaleFactor", scaleFactor)
+		err := image.Resize(scaleFactor, vips.KernelAuto)
 		if err != nil {
 			slog.Error("Failed to resize the image", "path", targetPath, "error", err)
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			http.Error(w, "Error loading image", http.StatusInternalServerError)
 			return
 		}
 
-		result = resized
 	}
 
 	slog.Debug("Determine the image type of the resized image", "path", targetPath)
-	imgType := bimg.DetermineImageType(result)
+	imgType := image.Format()
 	if targetFileType != nil && imgType != *targetFileType {
-		img := bimg.NewImage(result)
-		result, err = img.Convert(*targetFileType)
-		if err != nil {
-			slog.Error("Failed to convert image, serve the original type", "targetFileType", bimg.ImageTypeName(*targetFileType), "error", err)
-		} else {
-			imgType = *targetFileType
-		}
+		imgType = *targetFileType
 	}
+
+	var result []byte
+
 	switch imgType {
-	case bimg.JPEG:
-		w.Header().Set("Content-Type", "image/jpeg")
+	case vips.ImageTypeJPEG:
+		result, _, err = image.ExportJpeg(vips.NewJpegExportParams())
 		break
-	case bimg.WEBP:
-		w.Header().Set("Content-Type", "image/webp")
+	case vips.ImageTypeWEBP:
+		result, _, err = image.ExportWebp(vips.NewWebpExportParams())
 		break
-	case bimg.PNG:
-		w.Header().Set("Content-Type", "image/png")
+	case vips.ImageTypePNG:
+		result, _, err = image.ExportPng(vips.NewPngExportParams())
 		break
-	case bimg.GIF:
-		w.Header().Set("Content-Type", "image/gif")
+	case vips.ImageTypeGIF:
+		result, _, err = image.ExportGIF(vips.NewGifExportParams())
 		break
 	default:
 		http.Error(w, "Unsupported image type", http.StatusInternalServerError)
 		return
 	}
 
+	if err == nil {
+		result, _, err = image.ExportNative()
+		if err != nil {
+			http.Error(w, "Unsupported image type", http.StatusInternalServerError)
+			return
+		}
+	}
+
+	w.Header().Set("Content-Type", "image/"+vips.ImageTypes[imgType])
 	w.Header().Set("Content-Length", strconv.Itoa(len(result)))
+
 	_, _ = w.Write(result)
 }
 
@@ -116,18 +108,18 @@ func imagePhp(w http.ResponseWriter, r *http.Request) {
 	}
 
 	imageType = strings.ToLower(imageType)
-	var targetType *bimg.ImageType
+	var targetType *vips.ImageType
 	if slices.Contains([]string{"webp", "png", "jpeg", "jpg"}, imageType) {
 		switch imageType {
 		case "webp":
-			targetType = new(bimg.WEBP)
+			targetType = new(vips.ImageTypeWEBP)
 			break
 		case "png":
-			targetType = new(bimg.PNG)
+			targetType = new(vips.ImageTypePNG)
 			break
 		case "jpg":
 		case "jpeg":
-			targetType = new(bimg.JPEG)
+			targetType = new(vips.ImageTypeJPEG)
 			break
 		}
 	}
