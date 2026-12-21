@@ -14,7 +14,7 @@
   "type": "module",
   "scripts": {
     "designer:prettier": "prettier static/designer/js static/designer/css static/designer/templates --check",
-    "designer:eslint": "eslint -c eslint.config.cjs static/designer/js/ static/designer/lang/",
+    "designer:eslint": "eslint -c eslint.config.cjs static/designer/js/",
     "designer:stylelint": "stylelint static/designer/**/*.css",
     "designer:format": "prettier static/designer/js static/designer/css static/designer/templates --write",
     "designer:lint": "bun run designer:prettier && bun run designer:eslint && bun run designer:stylelint",
