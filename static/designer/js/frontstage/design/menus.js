@@ -111,8 +111,7 @@ Alpine.data('menusData', () => ({
       .flat(Infinity);
   },
   itemsEqual(left, right) {
-    const withoutTransientIds = (items) =>
-      items.map(({ uniqueId, _iid, id, ...item }) => item);
+    const withoutTransientIds = (items) => items.map(({ uniqueId, _iid, id, ...item }) => item);
     return isEqual(withoutTransientIds(left), withoutTransientIds(right));
   },
   async init() {
@@ -615,7 +614,7 @@ Alpine.data('menusData', () => ({
     const currItemNesting = item.nesting;
     const firstItemOriginalNesting = firstItem.nesting;
     const insertAfterTarget = index > draggingIndex;
-    const nestingOffset = (currItemNesting + (insertAfterTarget ? 1 : 0)) - firstItemOriginalNesting;
+    const nestingOffset = currItemNesting + (insertAfterTarget ? 1 : 0) - firstItemOriginalNesting;
     const adjustedMovingItems = movingItems.map((movingItem) => ({
       ...Alpine.raw(movingItem),
       nesting: Math.max(0, movingItem.nesting + nestingOffset),

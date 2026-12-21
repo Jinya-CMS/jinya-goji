@@ -8,13 +8,16 @@ class MenuDatabase {
     this.#database.version(1).stores({
       items: `++id,menuId`,
     });
-    this.#database.version(2).stores({
-      items: `++id,menuId`,
-      changedMenus: 'menuId',
-    }).upgrade(async (transaction) => {
-      const menuIds = await transaction.table('items').toCollection().uniqueKeys();
-      await transaction.table('changedMenus').bulkPut(menuIds.map((menuId) => ({ menuId })));
-    });
+    this.#database
+      .version(2)
+      .stores({
+        items: `++id,menuId`,
+        changedMenus: 'menuId',
+      })
+      .upgrade(async (transaction) => {
+        const menuIds = await transaction.table('items').toCollection().uniqueKeys();
+        await transaction.table('changedMenus').bulkPut(menuIds.map((menuId) => ({ menuId })));
+      });
   }
 
   getItems(id) {
