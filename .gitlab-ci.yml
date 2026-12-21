@@ -23,7 +23,7 @@ stages:
   variables:
     RUSTFLAGS: "-C target-feature=-crt-static"
   before_script:
-    - apk add just vips
+    - apk add just vips bash
 
 lint-js:
   image: $CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX/oven/bun:latest
@@ -114,6 +114,9 @@ test-playwright:
     DESIGNER_MAILER_PORT: "1025"
     PW_TEST_CONNECT_WS_ENDPOINT: ws://playwright:3000/
     PW_TEST_CONNECT_EXPOSE_NETWORK: "<loopback>"
+    POSTGRES_DB: jinya
+    POSTGRES_USER: jinya
+    POSTGRES_PASSWORD: jinya
   script:
     - cd tests/designer && bun install --frozen-lockfile && cd ../.. && just test-playwright "$DESIGNER_BROWSER"
   artifacts:
