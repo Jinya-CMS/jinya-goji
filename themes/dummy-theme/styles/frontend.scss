@@ -1,0 +1,13 @@
+@import "variables";
+
+body {
+  margin: $spacing;
+  background: $background;
+  color: $foreground;
+  font: 1rem sans-serif;
+}
+
+a { color: $accent; }
+nav ul { padding-left: $spacing * 2; }
+pre { overflow: auto; padding: $spacing; border: 1px solid $foreground; }
+button { margin-bottom: $spacing; }

@@ -63,12 +63,15 @@ func FinishFileUpload(fileId int) error {
 		return err
 	}
 
-	outTempFile, err := os.CreateTemp("", "jinya-upload-*")
+	outTempFile, err := os.CreateTemp(GetStoragePath(), ".jinya-upload-*")
 	if err != nil {
 		return err
 	}
 
-	defer outTempFile.Close()
+	defer func() {
+		_ = outTempFile.Close()
+		_ = os.Remove(outTempFile.Name())
+	}()
 
 	for _, chunk := range chunks {
 		chunkFile, err := os.Open(chunk.ChunkPath)
@@ -98,18 +101,16 @@ func FinishFileUpload(fileId int) error {
 	fileName := hash
 	finalPath := filepath.Join(GetStoragePath(), fileName)
 
-	outTempFile.Close()
-
-	err = os.Rename(outTempFile.Name(), finalPath)
-	if err != nil {
-		return err
-	}
-
 	// Detect mime type
 	// Read first 512 bytes for DetectContentType
 	buffer := make([]byte, 512)
-	_, _ = outTempFile.Seek(0, 0)
-	n, _ := outTempFile.Read(buffer)
+	if _, err = outTempFile.Seek(0, 0); err != nil {
+		return err
+	}
+	n, err := outTempFile.Read(buffer)
+	if err != nil && err != io.EOF {
+		return err
+	}
 	contentType := http.DetectContentType(buffer[:n])
 	if contentType == "application/octet-stream" {
 		// Fallback to extension based detection if possible
@@ -120,6 +121,13 @@ func FinishFileUpload(fileId int) error {
 				contentType = "application/octet-stream"
 			}
 		}
+	}
+
+	if err = outTempFile.Close(); err != nil {
+		return err
+	}
+	if err = os.Rename(outTempFile.Name(), finalPath); err != nil {
+		return err
 	}
 
 	file.Type = contentType

@@ -110,6 +110,30 @@ func TestAPIHandlerPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	t.Run("login without a known device", func(t *testing.T) {
+		const password = "Valid-test-password-123"
+		const code = "012345"
+		if err := artist.SetPassword(password); err != nil {
+			t.Fatal(err)
+		}
+		artist.TwoFactorToken = new(code)
+		if err := artist.Update(); err != nil {
+			t.Fatal(err)
+		}
+
+		request := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(fmt.Sprintf(
+			`{"username":%q,"password":%q,"twoFactorCode":%q}`,
+			artist.Email,
+			password,
+			code,
+		)))
+		response := httptest.NewRecorder()
+		login(response, request)
+		if response.Code != http.StatusOK {
+			t.Fatalf("login status = %d, want %d; body = %s", response.Code, http.StatusOK, response.Body.String())
+		}
+	})
+
 	for _, tt := range []struct {
 		name                           string
 		create, get, list, update, del http.HandlerFunc

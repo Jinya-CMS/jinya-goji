@@ -33,6 +33,7 @@ Alpine.data('postsData', () => ({
   selectedCategory: null,
   selectedPost: null,
   sections: [],
+  pendingCacheWrite: Promise.resolve(),
   galleries: [],
   hasMessage: false,
   searchTerm: '',
@@ -74,9 +75,11 @@ Alpine.data('postsData', () => ({
   },
   changeSectionGallery(index, e) {
     this.sections[index].gallery = this.galleries[parseInt(e.target.value, 10)];
+    this.savePostSections();
   },
   updateHtmlSection(index, value) {
     this.sections[index].html = value;
+    this.savePostSections();
   },
   async selectFile(section, index) {
     const file = await filePicker({
@@ -90,15 +93,18 @@ Alpine.data('postsData', () => ({
   },
   async savePostSections() {
     if (this.selectedPost) {
-      await postDatabase.saveSections(
-        this.selectedPost.id,
-        this.cleanSections(Alpine.raw(this.sections), this.selectedPost.id),
-      );
+      const postId = this.selectedPost.id;
+      const sections = this.cleanSections(Alpine.raw(this.sections), postId);
+      this.pendingCacheWrite = this.pendingCacheWrite
+        .catch(() => {})
+        .then(() => postDatabase.saveSections(postId, sections));
+      await this.pendingCacheWrite;
     }
   },
-  async clearPostSections() {
-    if (this.selectedPost) {
-      await postDatabase.deleteSections(this.selectedPost.id);
+  async clearPostSections(id = this.selectedPost?.id) {
+    if (id !== undefined) {
+      await this.pendingCacheWrite;
+      await postDatabase.deleteSections(id);
     }
   },
   async getPostSections(id) {
@@ -125,6 +131,7 @@ Alpine.data('postsData', () => ({
       html: '',
       type: 'html',
     });
+    this.savePostSections();
   },
   insertGallerySection(index) {
     this.sections.splice(index, 0, {
@@ -136,6 +143,7 @@ Alpine.data('postsData', () => ({
       html: null,
       type: 'gallery',
     });
+    this.savePostSections();
   },
   async insertImageSection(index) {
     const file = await filePicker({
@@ -156,6 +164,7 @@ Alpine.data('postsData', () => ({
         html: null,
         type: 'file',
       });
+      await this.savePostSections();
     }
   },
   async deleteSection(section, index) {
@@ -189,9 +198,6 @@ Alpine.data('postsData', () => ({
         this.edit.slug = slugify(newValue);
       }
     });
-    this.$watch('sections', () => {
-      this.savePostSections();
-    });
     this.$watch('selectedPost', () => dismissToast(this.toastId));
   },
   destroy() {
@@ -222,6 +228,7 @@ Alpine.data('postsData', () => ({
     this.selectedPost = null;
   },
   async selectPost(index, post) {
+    await this.pendingCacheWrite;
     this.selectedPost = post;
     if (post) {
       this.$nextTick(() => {
@@ -241,16 +248,14 @@ Alpine.data('postsData', () => ({
         });
       });
 
-      this.sections = this.cleanSections(await getBlogPostSections(post.id), post.id);
-
+      const serverSections = this.cleanSections(await getBlogPostSections(post.id), post.id);
       const savedPost = await postDatabase.getChangedPost(post.id);
       const savedSections = await this.getPostSections(post.id);
-      const savedPageUpdatedAt = Date.parse(savedPost?.updated?.at) ?? 0;
-      const pageUpdatedAt = Date.parse(post.updated.at);
 
-      if (savedSections.length === 0 || savedPageUpdatedAt < pageUpdatedAt) {
-        await this.savePostSections();
-      } else if (savedSections.length !== this.sections.length || !isEqual(savedSections, Alpine.raw(this.sections))) {
+      if (!savedPost) {
+        this.sections = serverSections;
+        await this.clearPostSections(post.id);
+      } else if (!this.sectionsEqual(savedSections, serverSections)) {
         const confirmed = await confirm({
           title: localize({ key: 'blog.posts.designer.load.title' }),
           message: localize({ key: 'blog.posts.designer.load.message' }),
@@ -260,12 +265,20 @@ Alpine.data('postsData', () => ({
         if (confirmed) {
           this.sections = savedSections;
         } else {
-          await this.savePostSections();
+          this.sections = serverSections;
+          await this.clearPostSections(post.id);
         }
+      } else {
+        this.sections = serverSections;
+        await this.clearPostSections(post.id);
       }
     } else {
       this.sections = [];
     }
+  },
+  sectionsEqual(left, right) {
+    const withoutTransientIds = (sections) => sections.map(({ uniqueId, id, ...section }) => section);
+    return isEqual(withoutTransientIds(left), withoutTransientIds(right));
   },
   async selectCreateHeaderImage() {
     const selectedFileId = this.create.headerImage?.id;
@@ -299,7 +312,7 @@ Alpine.data('postsData', () => ({
       );
       this.create.open = false;
       this.posts = await getBlogPosts(this.selectedCategory?.id);
-      this.selectPost(savedPost);
+      await this.selectPost(savedPost);
     } catch (e) {
       this.create.error.hasError = true;
       this.create.error.title = localize({ key: 'blog.posts.create.error.title' });
@@ -359,6 +372,7 @@ Alpine.data('postsData', () => ({
     if (confirmation) {
       try {
         await deleteBlogPost(this.selectedPost.id);
+        await this.clearPostSections();
         this.posts = this.posts.filter((post) => post.id !== this.selectedPost.id);
         this.selectedPost = null;
       } catch (e) {
@@ -420,23 +434,26 @@ Alpine.data('postsData', () => ({
   async savePost() {
     dismissToast(this.toastId);
     try {
+      await this.pendingCacheWrite;
+      const postId = this.selectedPost.id;
       await updateBlogPostSections(
-        this.selectedPost.id,
+        postId,
         this.sections.map((item) => ({
           ...item,
           gallery: item.gallery?.id,
           file: item.file?.id,
         })),
       );
+      await this.clearPostSections(postId);
       if (!this.selectedPost.public) {
         const confirmation = await confirm({
-          title: localize({ key: 'blog.posts.designer.publish.title' }),
+          title: localize({ key: 'blog.posts.publish.title' }),
           message: localize({
-            key: 'blog.posts.designer.publish.message',
+            key: 'blog.posts.publish.message',
             values: this.selectedPost,
           }),
-          declineLabel: localize({ key: 'blog.posts.designer.publish.dont' }),
-          approveLabel: localize({ key: 'blog.posts.designer.publish.publish' }),
+          declineLabel: localize({ key: 'blog.posts.publish.dont' }),
+          approveLabel: localize({ key: 'blog.posts.publish.publish' }),
           negative: false,
         });
         if (confirmation) {
@@ -446,8 +463,8 @@ Alpine.data('postsData', () => ({
             this.selectedPost = null;
           } catch (e) {
             this.toastId = negativeToast({
-              title: localize({ key: 'blog.posts.publish.designer.error.title' }),
-              message: localize({ key: 'blog.posts.publish.designer.error.generic' }),
+              title: localize({ key: 'blog.posts.publish.error.title' }),
+              message: localize({ key: 'blog.posts.publish.error.generic' }),
             });
           }
         }

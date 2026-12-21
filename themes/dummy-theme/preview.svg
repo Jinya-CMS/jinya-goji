@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#f5f6f8"/>
+  <text x="36" y="72" fill="#2058a8" font-family="monospace" font-size="32">Dummy test theme</text>
+  <text x="36" y="135" fill="#202630" font-family="monospace" font-size="24">[{ "type": "content" }]</text>
+</svg>

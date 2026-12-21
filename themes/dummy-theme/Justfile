@@ -1,0 +1,9 @@
+compile:
+    cargo build --locked --release --target wasm32-wasip2
+    cp target/wasm32-wasip2/release/theme.wasm theme.wasm
+
+package: compile
+    zip -FS theme.zip theme.wasm theme.yaml preview.svg styles/_variables.scss styles/frontend.scss scripts/helper.js
+
+test:
+    cargo test --locked

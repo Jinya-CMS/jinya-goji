@@ -93,6 +93,32 @@ mod tests {
 
         assert!(result.is_err());
     }
+
+    #[tokio::test]
+    async fn rejects_invalid_cache_status_without_deleting_files() {
+        let cache_directory = tempfile::tempdir().unwrap();
+        let cached_file = cache_directory.path().join("style.css");
+        tokio::fs::write(&cached_file, "cached").await.unwrap();
+
+        for contents in [
+            "styles: [",
+            "styles: [style.css]\nscripts: invalid\n",
+            "styles: [style.css]\n",
+        ] {
+            tokio::fs::write(cache_directory.path().join("cache-status.yaml"), contents)
+                .await
+                .unwrap();
+            assert!(
+                clear_cache_directory(&PathBuf::from(cache_directory.path()))
+                    .await
+                    .is_err()
+            );
+            assert_eq!(
+                tokio::fs::read_to_string(&cached_file).await.unwrap(),
+                "cached"
+            );
+        }
+    }
 }
 
 pub async fn compile_theme(theme_id: i32) -> anyhow::Result<()> {

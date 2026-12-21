@@ -136,9 +136,11 @@ Alpine.data('galleriesData', () => ({
     this.draggedItem = file;
     this.dragPosition = file.position ?? null;
     this.fromToolbox = false;
+    this.prevDragOver = null;
   },
   startFromToolbox(file) {
     this.fromToolbox = true;
+    this.prevDragOver = null;
     this.draggedItem = {
       file,
       id: -1,
@@ -167,15 +169,21 @@ Alpine.data('galleriesData', () => ({
     }
 
     this.resetPositions();
+    this.prevDragOver = null;
     this.draggingOverToolbox = false;
     this.draggingOverDesigner = false;
   },
   async endToolboxDrag(file) {
     if (this.draggingOverDesigner) {
       if (this.draggedItem) {
-        const targetPosition = this.designerFiles.findIndex((f) => f.id === -1);
+        const placeholderPosition = this.designerFiles.findIndex((f) => f.id === -1);
+        const targetPosition = placeholderPosition === -1 ? this.designerFiles.length : placeholderPosition;
         const newPosition = await addFileToGallery(this.selectedGallery.id, targetPosition, file.id);
-        this.designerFiles.splice(targetPosition, 1, newPosition);
+        if (placeholderPosition === -1) {
+          this.designerFiles.splice(targetPosition, 0, newPosition);
+        } else {
+          this.designerFiles.splice(targetPosition, 1, newPosition);
+        }
         this.toolboxFiles = this.toolboxFiles.filter((f) => f.id !== file.id);
         this.dragPosition = null;
         this.draggedItem = null;
@@ -184,6 +192,7 @@ Alpine.data('galleriesData', () => ({
       this.resetPositions();
     }
 
+    this.prevDragOver = null;
     this.draggingOverToolbox = false;
     this.draggingOverDesigner = false;
   },

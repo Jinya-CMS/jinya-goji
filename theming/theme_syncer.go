@@ -64,8 +64,16 @@ func SyncThemes() error {
 	slog.Debug("Iterate of themes and add to database")
 	for _, name := range themes {
 		themePath := GetThemePath(name)
+		slog.Info("Check if theme.yaml exists", "path", themePath)
 		configFile, err := os.ReadFile(filepath.Join(themePath, "theme.yaml"))
 		if err != nil {
+			slog.Warn("theme.yaml does not exist, skipping theme", "path", themePath)
+			continue
+		}
+
+		slog.Info("Check if theme.wasm exists", "path", themePath)
+		if _, err := os.Stat(filepath.Join(themePath, "theme.wasm")); os.IsNotExist(err) {
+			slog.Warn("theme.wasm does not exist, skipping theme", "path", themePath)
 			continue
 		}
 

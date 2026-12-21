@@ -107,7 +107,6 @@ Alpine.data('profileData', () => ({
   },
   async saveAboutMe() {
     try {
-      this.aboutMe.message.reset();
       await updateAboutMe(this.aboutMe.data);
 
       this.toastId = positiveToast({

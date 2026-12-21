@@ -1,0 +1,60 @@
+displayName: Dummy test theme
+description:
+  en: Displays frontend and linked theme data as JSON for testing. Do not use on a public site.
+  de: Zeigt Frontend- und verknüpfte Theme-Daten als JSON zum Testen an. Nicht öffentlich verwenden.
+previewImage: ./preview.svg
+errorBehavior: error
+hasApi: true
+styles:
+  variables: ./styles/_variables.scss
+  files:
+    - ./styles/frontend.scss
+scripts:
+  - ./scripts/helper.js
+assets: {}
+configuration:
+  display:
+    label: Dummy theme
+    enabled: true
+configurationStructure:
+  groups:
+    - name: display
+      title:
+        en: Display
+        de: Anzeige
+      fields:
+        - name: label
+          type: string
+          label:
+            en: Label
+            de: Beschriftung
+        - name: enabled
+          type: boolean
+          label:
+            en: Enabled
+            de: Aktiviert
+  links:
+    files:
+      sample:
+        en: File
+        de: Datei
+    galleries:
+      sample:
+        en: Gallery
+        de: Galerie
+    menus:
+      sample:
+        en: Menu
+        de: Menü
+    classicPages:
+      sample:
+        en: Classic page
+        de: Klassische Seite
+    modernPages:
+      sample:
+        en: Modern page
+        de: Moderne Seite
+    blogCategories:
+      sample:
+        en: Blog category
+        de: Blogkategorie

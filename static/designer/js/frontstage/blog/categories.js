@@ -71,10 +71,16 @@ Alpine.data('categoriesData', () => ({
         this.edit.webhookUrl,
       );
       this.edit.open = false;
-      this.categories[this.categories.indexOf(this.selectedCategory)].name = this.edit.name;
-      this.categories[this.categories.indexOf(this.selectedCategory)].description = this.edit.description;
-      this.categories[this.categories.indexOf(this.selectedCategory)].webhookEnabled = this.edit.webhookEnabled;
-      this.categories[this.categories.indexOf(this.selectedCategory)].webhookUrl = this.edit.webhookUrl;
+      Object.assign(this.selectedCategory, {
+        name: this.edit.name,
+        description: this.edit.description,
+        webhookEnabled: this.edit.webhookEnabled,
+        webhookUrl: this.edit.webhookUrl,
+      });
+      const category = this.categories.find((item) => item.id === this.selectedCategory.id);
+      if (category) {
+        Object.assign(category, this.selectedCategory);
+      }
     } catch (e) {
       this.edit.error.hasError = true;
       this.edit.error.title = localize({ key: 'blog.categories.edit.error.title' });

@@ -27,7 +27,8 @@ func login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	deviceCode, _ := auth.GetDeviceCodeFromRequest(r)
-	if deviceCode.DeviceKey == "" && body.TwoFactorCode == "" {
+	hasKnownDevice := deviceCode != nil && deviceCode.DeviceKey != ""
+	if !hasKnownDevice && body.TwoFactorCode == "" {
 		sendError("Bad Credentials", http.StatusForbidden, encoder, w, err)
 		return
 	}
@@ -59,7 +60,7 @@ func login(w http.ResponseWriter, r *http.Request) {
 
 		var code string
 		var knownDevice *database.KnownDevice
-		if deviceCode.DeviceKey == "" {
+		if !hasKnownDevice {
 			code, knownDevice, err = database.NewKnownDevice(artist, r)
 			if err != nil {
 				sendError("Bad Credentials", http.StatusForbidden, encoder, w, err)

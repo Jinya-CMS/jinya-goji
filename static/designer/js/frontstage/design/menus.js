@@ -110,6 +110,11 @@ Alpine.data('menusData', () => ({
       })
       .flat(Infinity);
   },
+  itemsEqual(left, right) {
+    const withoutTransientIds = (items) =>
+      items.map(({ uniqueId, _iid, id, ...item }) => item);
+    return isEqual(withoutTransientIds(left), withoutTransientIds(right));
+  },
   async init() {
     this.menus = await getMenus();
     if (this.menus.length > 0) {
@@ -136,27 +141,31 @@ Alpine.data('menusData', () => ({
     dismissToast(this.toastId);
   },
   async selectMenu(menu) {
-    if (menu) {
-      this.items = this.prepareItems(await getMenuItems(menu.id), menu.id);
-    } else {
+    this.selectedMenu = menu;
+    if (!menu) {
       this.items = [];
+      return;
     }
 
-    this.selectedMenu = menu;
-    const savedMenuItems = await this.getMenuItems(menu.id);
-    if (savedMenuItems.length === 0) {
-      await this.saveMenuItems();
-    } else if (savedMenuItems.length !== this.items.length || !isEqual(savedMenuItems, Alpine.raw(this.items))) {
-      const confirmed = await confirm({
-        title: localize({ key: 'design.menus.designer.load.title' }),
-        message: localize({ key: 'design.menus.designer.load.message' }),
-        declineLabel: localize({ key: 'design.menus.designer.load.decline' }),
-        approveLabel: localize({ key: 'design.menus.designer.load.approve' }),
-      });
-      if (confirmed) {
-        this.items = savedMenuItems;
+    const serverItems = this.prepareItems(await getMenuItems(menu.id), menu.id);
+    this.items = serverItems;
+    const changedMenu = await menuDatabase.getChangedMenu(menu.id);
+    if (changedMenu) {
+      const savedMenuItems = await this.getMenuItems(menu.id);
+      if (!this.itemsEqual(savedMenuItems, serverItems)) {
+        const confirmed = await confirm({
+          title: localize({ key: 'design.menus.designer.load.title' }),
+          message: localize({ key: 'design.menus.designer.load.message' }),
+          declineLabel: localize({ key: 'design.menus.designer.load.decline' }),
+          approveLabel: localize({ key: 'design.menus.designer.load.approve' }),
+        });
+        if (confirmed) {
+          this.items = savedMenuItems;
+        } else {
+          await this.clearMenuItems();
+        }
       } else {
-        await this.saveMenuItems();
+        await this.clearMenuItems();
       }
     }
 
@@ -376,6 +385,7 @@ Alpine.data('menusData', () => ({
 
     try {
       await updateMenuItems(this.selectedMenu.id, items);
+      await this.clearMenuItems();
 
       this.toastId = positiveToast({
         title: localize({ key: 'design.menus.designer.success.title' }),
@@ -419,6 +429,7 @@ Alpine.data('menusData', () => ({
   async insertItem() {
     const res = {
       uniqueId: crypto.randomUUID(),
+      _iid: crypto.randomUUID(),
       title: this.addItem.title,
       highlighted: this.addItem.highlighted,
       menuId: this.selectedMenu.id,
@@ -468,6 +479,8 @@ Alpine.data('menusData', () => ({
   },
   async updateItem() {
     const res = {
+      uniqueId: this.items[this.editItem.index].uniqueId,
+      _iid: this.items[this.editItem.index]._iid,
       title: this.editItem.title,
       highlighted: this.editItem.highlighted,
       menuId: this.selectedMenu.id,
@@ -562,11 +575,11 @@ Alpine.data('menusData', () => ({
     this.items[newPosition].nesting = item.nesting - 1;
 
     await this.saveMenuItems();
-    console.log(this.items);
   },
   async startItemDrag(item, index) {
     this.moveItem.draggingItemIndex = index;
     this.moveItem.movingItems = [Alpine.raw(item)];
+    this.moveItem.lastTargetId = null;
     for (let i = index + 1; i < this.items.length; ++i) {
       const child = this.items[i];
       if (item.nesting >= child.nesting) {
@@ -577,44 +590,51 @@ Alpine.data('menusData', () => ({
     }
   },
   async dragOver(item, index) {
-    if (this.moveItem.movingItems.filter((elem) => elem._iid === item._iid).length > 0) {
+    if (this.moveItem.lastTargetId === item._iid) {
       return;
     }
 
-    const items = this.items;
-    let movingItems = Alpine.raw(this.moveItem.movingItems);
+    const movingItemIds = new Set(this.moveItem.movingItems.map((movingItem) => movingItem._iid));
+    if (movingItemIds.has(item._iid)) {
+      return;
+    }
+
+    const currentItems = this.items;
+    const movingItems = currentItems.filter((currentItem) => movingItemIds.has(currentItem._iid));
+    if (movingItems.length === 0) {
+      return;
+    }
+
     const firstItem = movingItems[0];
+    const draggingIndex = currentItems.findIndex((currentItem) => currentItem._iid === firstItem._iid);
+    const targetItem = currentItems[index];
+    if (!targetItem || draggingIndex === -1) {
+      return;
+    }
+
     const currItemNesting = item.nesting;
     const firstItemOriginalNesting = firstItem.nesting;
-
-    if (index === 0) {
-      movingItems = movingItems.map((elem) => ({
-        ...elem,
-        nesting: elem.nesting - firstItemOriginalNesting,
-      }));
-    } else if (index > this.moveItem.draggingItemIndex) {
-      movingItems = movingItems.map((elem) => ({
-        ...elem,
-        nesting: elem.nesting - firstItemOriginalNesting + currItemNesting + 1,
-      }));
-    } else if (index < this.moveItem.draggingItemIndex) {
-      movingItems = movingItems.map((elem) => ({
-        ...elem,
-        nesting: elem.nesting - firstItemOriginalNesting + currItemNesting,
-      }));
+    const insertAfterTarget = index > draggingIndex;
+    const nestingOffset = (currItemNesting + (insertAfterTarget ? 1 : 0)) - firstItemOriginalNesting;
+    const adjustedMovingItems = movingItems.map((movingItem) => ({
+      ...Alpine.raw(movingItem),
+      nesting: Math.max(0, movingItem.nesting + nestingOffset),
+    }));
+    const remainingItems = currentItems.filter((currentItem) => !movingItemIds.has(currentItem._iid));
+    let insertionIndex = remainingItems.findIndex((currentItem) => currentItem._iid === targetItem._iid);
+    if (insertAfterTarget) {
+      insertionIndex += 1;
     }
 
-    if (index > this.moveItem.draggingItemIndex) {
-      items.splice(index + 1, 0, ...movingItems);
-      items.splice(this.moveItem.draggingItemIndex, movingItems.length);
-    } else if (index < this.moveItem.draggingItemIndex) {
-      items.splice(this.moveItem.draggingItemIndex, movingItems.length);
-      items.splice(index, 0, ...movingItems);
+    if (insertionIndex < 0 || insertionIndex === draggingIndex) {
+      return;
     }
 
-    this.items = items;
+    remainingItems.splice(insertionIndex, 0, ...adjustedMovingItems);
+    this.items = remainingItems;
+    this.moveItem.lastTargetId = item._iid;
     await this.saveMenuItems();
-    this.moveItem.draggingItemIndex = index;
+    this.moveItem.draggingItemIndex = insertionIndex;
   },
   create: {
     open: false,
@@ -691,5 +711,6 @@ Alpine.data('menusData', () => ({
   moveItem: {
     draggingItemIndex: -1,
     movingItems: [],
+    lastTargetId: null,
   },
 }));

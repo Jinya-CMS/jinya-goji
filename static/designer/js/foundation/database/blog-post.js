@@ -21,19 +21,22 @@ class BlogPostDatabase {
   }
 
   async deleteSections(id) {
-    await this.#database.transaction('rw', this.#database.sections, async () => {
+    await this.#database.transaction('rw', this.#database.sections, this.#database.changedPosts, async () => {
       await this.#database.sections.where('postId').equals(id).delete();
+      await this.#database.changedPosts.delete(id);
     });
   }
 
   async saveSections(id, sections) {
-    await this.#database.changedPosts.put({
-      postId: id,
-      updated: { at: getTimestamp() },
-    });
-    await this.#database.transaction('rw', this.#database.sections, async () => {
+    await this.#database.transaction('rw', this.#database.sections, this.#database.changedPosts, async () => {
+      await this.#database.changedPosts.put({
+        postId: id,
+        updated: { at: getTimestamp() },
+      });
       await this.#database.sections.where('postId').equals(id).delete();
-      await this.#database.sections.bulkAdd(sections);
+      if (sections.length > 0) {
+        await this.#database.sections.bulkAdd(sections);
+      }
     });
   }
 }

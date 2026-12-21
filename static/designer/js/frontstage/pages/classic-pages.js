@@ -21,6 +21,7 @@ Alpine.data('classicPagesData', () => ({
   pages: [],
   selectedPage: null,
   content: null,
+  pendingCacheWrite: Promise.resolve(),
   searchTerm: '',
   toastId: null,
   get filteredPages() {
@@ -42,7 +43,6 @@ Alpine.data('classicPagesData', () => ({
       await this.selectPage(this.pages[0]);
     }
 
-    this.$watch('content', async (value) => await this.savePageContent(value));
     this.$watch('selectedPage', () => dismissToast(this.toastId));
   },
   destroy() {
@@ -59,15 +59,20 @@ Alpine.data('classicPagesData', () => ({
     this.edit.open = true;
   },
   async selectPage(page) {
+    await this.pendingCacheWrite;
+    if (!page) {
+      this.selectedPage = null;
+      this.content = '';
+      return;
+    }
+
     const savedPage = await this.getSavedPage(page.id);
     this.selectedPage = page;
     this.content = page.content;
-    const savedPageUpdatedAt = Date.parse(savedPage?.updated?.at) ?? 0;
-    const pageUpdatedAt = Date.parse(page.updated.at);
 
-    if (savedPageUpdatedAt < pageUpdatedAt) {
+    if (!savedPage || savedPage.content === page.content) {
       await this.deleteSavedPage(page.id);
-    } else if (savedPage && savedPage.content !== page.content && savedPage.content) {
+    } else {
       const confirmed = await confirm({
         title: localize({ key: 'pages.classic.load.title' }),
         message: localize({ key: 'pages.classic.load.message' }),
@@ -84,19 +89,30 @@ Alpine.data('classicPagesData', () => ({
   getSavedPage(id) {
     return classicPageDatabase.getChangedPage(id);
   },
-  deleteSavedPage(id) {
+  async deleteSavedPage(id) {
+    await this.pendingCacheWrite;
     return classicPageDatabase.deleteChangedPage(id);
   },
   updateContent(event) {
     this.content = event.target.value;
+    this.savePageContent();
   },
   async savePageContent() {
-    await classicPageDatabase.saveChangedPage(Alpine.raw(this.selectedPage.id), Alpine.raw(this.content));
+    if (this.selectedPage) {
+      const pageId = Alpine.raw(this.selectedPage.id);
+      const content = Alpine.raw(this.content);
+      this.pendingCacheWrite = this.pendingCacheWrite
+        .catch(() => {})
+        .then(() => classicPageDatabase.saveChangedPage(pageId, content));
+      await this.pendingCacheWrite;
+    }
   },
   async savePage() {
     dismissToast(this.toastId);
     try {
+      await this.pendingCacheWrite;
       await updateClassicPage(this.selectedPage.id, this.selectedPage.title, this.content);
+      await this.deleteSavedPage(this.selectedPage.id);
       this.toastId = positiveToast({
         title: localize({ key: 'pages.classic.edit.saved.title' }),
         message: localize({ key: 'pages.classic.edit.saved.content' }),
@@ -104,7 +120,7 @@ Alpine.data('classicPagesData', () => ({
     } catch (e) {
       this.toastId = negativeToast({
         title: localize({ key: 'pages.classic.edit.error.title' }),
-        message: localize({ key: 'pages.classic.edit.error.content' }),
+        message: localize({ key: 'pages.classic.edit.error.generic' }),
       });
     }
   },
@@ -158,6 +174,7 @@ Alpine.data('classicPagesData', () => ({
     if (confirmation) {
       try {
         await deleteClassicPage(this.selectedPage.id);
+        await this.deleteSavedPage(this.selectedPage.id);
         this.pages = this.pages.filter((page) => page.id !== this.selectedPage.id);
         if (this.pages.length > 0) {
           await this.selectPage(this.pages[0]);

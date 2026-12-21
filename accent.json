@@ -1,0 +1,12 @@
+{
+  "apiUrl": "https://accent.jinya.dev",
+  "project": "20d679b3-f218-499a-976b-d957666035a6",
+  "files": [
+    {
+      "format": "simple_json",
+      "source": "static/designer/lang/en.json",
+      "target": "static/designer/lang/%slug%.json",
+      "namePattern": "parentDirectory"
+    }
+  ]
+}

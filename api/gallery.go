@@ -277,14 +277,15 @@ func updateGalleryFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	newPosition := galleryFilePosition.Position
 	if position, ok := GetIntFromBody(body, "newPosition"); ok {
-		galleryFilePosition.Position = position
+		newPosition = position
 	}
 	if file, ok := GetIntFromBody(body, "file"); ok {
 		galleryFilePosition.FileId = file
 	}
 
-	err = galleryFilePosition.Update()
+	err = galleryFilePosition.Move(newPosition)
 	if err != nil {
 		sendError("Failed to update file in gallery", http.StatusInternalServerError, encoder, w, err)
 		return

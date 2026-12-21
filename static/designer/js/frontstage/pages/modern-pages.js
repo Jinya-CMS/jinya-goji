@@ -26,6 +26,7 @@ Alpine.data('modernPagesData', () => ({
   pages: [],
   sections: [],
   selectedPage: null,
+  pendingCacheWrite: Promise.resolve(),
   galleries: [],
   searchTerm: '',
   toastId: null,
@@ -54,9 +55,11 @@ Alpine.data('modernPagesData', () => ({
   },
   changeSectionGallery(index, e) {
     this.sections[index].gallery = this.galleries[parseInt(e.target.value, 10)];
+    this.savePageSections();
   },
   updateHtmlSection(index, value) {
     this.sections[index].html = value;
+    this.savePageSections();
   },
   async init() {
     this.galleries = await getGalleries();
@@ -65,9 +68,6 @@ Alpine.data('modernPagesData', () => ({
       await this.selectPage(this.pages[0]);
     }
 
-    this.$watch('sections', () => {
-      this.savePageSections();
-    });
     this.$watch('selectedPage', () => dismissToast(this.toastId));
   },
   destroy() {
@@ -84,21 +84,22 @@ Alpine.data('modernPagesData', () => ({
     this.edit.open = true;
   },
   async selectPage(page) {
-    if (page) {
-      this.sections = this.cleanSections(await getModernPageSections(page.id), page.id);
-    } else {
+    await this.pendingCacheWrite;
+    if (!page) {
       this.sections = [];
+      this.selectedPage = null;
+      return;
     }
-    this.selectedPage = page;
 
+    const serverSections = this.cleanSections(await getModernPageSections(page.id), page.id);
     const savedPage = await modernPageDatabase.getChangedPage(page.id);
     const savedSections = await this.getPageSections(page.id);
-    const savedPageUpdatedAt = Date.parse(savedPage?.updated?.at) ?? 0;
-    const pageUpdatedAt = Date.parse(page.updated.at);
+    this.selectedPage = page;
 
-    if (savedSections.length === 0 || savedPageUpdatedAt < pageUpdatedAt) {
-      await this.savePageSections();
-    } else if (savedSections.length !== this.sections.length || !isEqual(savedSections, Alpine.raw(this.sections))) {
+    if (!savedPage) {
+      this.sections = serverSections;
+      await this.clearPageSections();
+    } else if (!this.sectionsEqual(savedSections, serverSections)) {
       const confirmed = await confirm({
         title: localize({ key: 'pages.modern.designer.load.title' }),
         message: localize({ key: 'pages.modern.designer.load.message' }),
@@ -108,9 +109,17 @@ Alpine.data('modernPagesData', () => ({
       if (confirmed) {
         this.sections = savedSections;
       } else {
-        await this.savePageSections();
+        this.sections = serverSections;
+        await this.clearPageSections();
       }
+    } else {
+      this.sections = serverSections;
+      await this.clearPageSections();
     }
+  },
+  sectionsEqual(left, right) {
+    const withoutTransientIds = (sections) => sections.map(({ uniqueId, id, ...section }) => section);
+    return isEqual(withoutTransientIds(left), withoutTransientIds(right));
   },
   getPositions(gallery) {
     return getFilesByGallery(gallery.id);
@@ -126,13 +135,20 @@ Alpine.data('modernPagesData', () => ({
     }
   },
   async savePageSections() {
-    await modernPageDatabase.saveSections(
-      this.selectedPage.id,
-      this.cleanSections(Alpine.raw(this.sections), this.selectedPage.id),
-    );
+    if (this.selectedPage) {
+      const pageId = this.selectedPage.id;
+      const sections = this.cleanSections(Alpine.raw(this.sections), pageId);
+      this.pendingCacheWrite = this.pendingCacheWrite
+        .catch(() => {})
+        .then(() => modernPageDatabase.saveSections(pageId, sections));
+      await this.pendingCacheWrite;
+    }
   },
   async clearPageSections() {
-    await modernPageDatabase.deleteSections(this.selectedPage.id);
+    if (this.selectedPage) {
+      await this.pendingCacheWrite;
+      await modernPageDatabase.deleteSections(this.selectedPage.id);
+    }
   },
   async getPageSections(id) {
     return this.cleanSections(await modernPageDatabase.getSections(id));
@@ -158,6 +174,7 @@ Alpine.data('modernPagesData', () => ({
       html: '',
       type: 'html',
     });
+    this.savePageSections();
   },
   insertGallerySection(index) {
     this.sections.splice(index, 0, {
@@ -169,6 +186,7 @@ Alpine.data('modernPagesData', () => ({
       html: null,
       type: 'gallery',
     });
+    this.savePageSections();
   },
   async insertImageSection(index) {
     const file = await filePicker({
@@ -189,6 +207,7 @@ Alpine.data('modernPagesData', () => ({
         html: null,
         type: 'file',
       });
+      await this.savePageSections();
     }
   },
   async deleteSection(section, index) {
@@ -210,6 +229,7 @@ Alpine.data('modernPagesData', () => ({
   async savePage() {
     dismissToast(this.toastId);
     try {
+      await this.pendingCacheWrite;
       await updateModernPageSections(
         this.selectedPage.id,
         this.sections.map((item) => ({
@@ -218,6 +238,7 @@ Alpine.data('modernPagesData', () => ({
           file: item.file?.id,
         })),
       );
+      await this.clearPageSections();
       this.toastId = positiveToast({
         title: localize({ key: 'pages.modern.designer.success.title' }),
         message: localize({ key: 'pages.modern.designer.success.message' }),
@@ -279,6 +300,7 @@ Alpine.data('modernPagesData', () => ({
     if (confirmation) {
       try {
         await deleteModernPage(this.selectedPage.id);
+        await modernPageDatabase.deleteSections(this.selectedPage.id);
         this.pages = this.pages.filter((page) => page.id !== this.selectedPage.id);
         if (this.pages.length > 0) {
           await this.selectPage(this.pages[0]);

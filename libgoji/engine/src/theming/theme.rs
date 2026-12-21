@@ -89,3 +89,7 @@ impl Theme {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "theme_tests.rs"]
+mod tests;

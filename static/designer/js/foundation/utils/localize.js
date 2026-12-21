@@ -1,5 +1,5 @@
-import de from '../../../lang/de.js';
-import en from '../../../lang/en.js';
+import de from '../../../lang/de.json' with { type: 'json' };
+import en from '../../../lang/en.json' with { type: 'json' };
 
 /**
  * Gets the value by the given path
@@ -10,24 +10,12 @@ import en from '../../../lang/en.js';
  * @return {string}
  */
 function getByPath({ obj, path = '', def = '' }) {
-  let current = obj;
-  let splitPath = [];
-  if (path.includes('.')) {
-    splitPath = path.split('.');
-  } else {
-    splitPath = path.split('-');
-  }
-
-  for (let i = 0; i < splitPath.length; ++i) {
-    if (!current[splitPath[i]]) return def;
-    current = current[splitPath[i]];
-  }
-
-  return current;
+  const key = path.includes('.') ? path : path.replaceAll('-', '.');
+  return obj[key] || def;
 }
 
 export function getLanguage() {
-  if (navigator.language.startsWith('de')) {
+  if (navigator.language.toLowerCase().startsWith('de')) {
     return 'de';
   }
 
@@ -45,14 +33,14 @@ export default function localize({ key, values = {} }) {
   if (getLanguage() === 'de') {
     localized = getByPath({
       obj: de,
-      path: key,
-      def: key,
+      path: key.toLowerCase(),
+      def: key.toLowerCase(),
     });
   } else {
     localized = getByPath({
       obj: en,
-      path: key,
-      def: key,
+      path: key.toLowerCase(),
+      def: key.toLowerCase(),
     });
   }
 

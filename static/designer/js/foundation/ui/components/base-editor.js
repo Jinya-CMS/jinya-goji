@@ -29,6 +29,14 @@ export class BaseEditorElement extends HTMLElement {
     return this.getAttribute('content');
   }
 
+  get value() {
+    return this.editor?.editor?.innerHTML ?? this.editor?.value ?? this.content ?? '';
+  }
+
+  set value(value) {
+    this.content = value;
+  }
+
   set content(value) {
     this.setAttribute('content', value);
     if (!this.#internalChange) {
@@ -65,9 +73,20 @@ export class BaseEditorElement extends HTMLElement {
     `;
     this.editor = createJodit(this.root.querySelector('textarea'), this.getIsInline(), this.height);
     this.editor.value = this.content;
-    this.editor.events.on('change', (e) => {
+    const notifyChange = () => {
+      const value = this.editor.editor.innerHTML;
+      this.editor.value = value;
+      if (value === this.content) {
+        return;
+      }
+
       this.#internalChange = true;
-    });
+      this.setAttribute('content', value);
+      this.#internalChange = false;
+      this.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    this.root.addEventListener('input', notifyChange, true);
+    this.editor.events.on('change', notifyChange);
 
     this.#initObserver();
   }

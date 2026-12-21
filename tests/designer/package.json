@@ -1,0 +1,15 @@
+{
+  "name": "jinya-designer-playwright",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun ./run.mjs",
+    "test:playwright": "node ./node_modules/@playwright/test/cli.js test --config=playwright.config.js",
+    "test:localization-scanner": "node --test localization-references.test.mjs",
+    "audit:translations": "bun ./audit-localizations.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "acorn": "8.19.0"
+  }
+}

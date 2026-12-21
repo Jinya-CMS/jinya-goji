@@ -273,7 +273,11 @@ pub unsafe extern "C" fn free_string(ptr: *mut c_char) {
 
 #[cfg(test)]
 mod tests {
-    use super::{free_string, mailing_render_mrml_template};
+    use super::{
+        engine_handle_error, engine_handle_request, engine_preview_blog_post,
+        engine_preview_classic_page, engine_preview_modern_page, free_string,
+        mailing_render_mrml_template, ptr_to_str,
+    };
     use std::ffi::{CStr, CString, c_char};
 
     #[test]
@@ -320,5 +324,56 @@ mod tests {
         assert_eq!(utf8_status, 1);
         assert!(utf8_error_output.is_null());
         unsafe { free_string(std::ptr::null_mut()) };
+    }
+
+    #[test]
+    fn engine_ffi_rejects_invalid_utf8_before_processing() {
+        let invalid = [0xff_u8, 0];
+        let input = invalid.as_ptr().cast::<c_char>();
+        let sentinel = CString::new("unchanged").unwrap().into_raw();
+        for call in [
+            |input, output| unsafe { engine_handle_request(false, input, output) },
+            |input, output| unsafe { engine_handle_error(false, input, 404, output) },
+            |input, output| unsafe { engine_preview_classic_page(1, 2, input, output) },
+            |input, output| unsafe { engine_preview_modern_page(1, 2, input, output) },
+            |input, output| unsafe { engine_preview_blog_post(1, 2, input, output) },
+        ] as [fn(*const c_char, *mut *mut c_char) -> i32; 5] {
+            let mut output = sentinel;
+            assert_eq!(call(input, &mut output), 1);
+            assert_eq!(output, sentinel);
+        }
+        unsafe { free_string(sentinel) };
+    }
+
+    #[test]
+    fn c_string_conversion_supports_unicode_and_rejects_invalid_utf8() {
+        let text = CString::new("Hello, 世界!").unwrap();
+        assert_eq!(ptr_to_str(text.as_ptr()).unwrap(), "Hello, 世界!");
+        assert!(ptr_to_str([0xff_u8, 0].as_ptr().cast()).is_err());
+    }
+
+    #[test]
+    fn mailing_ffi_outputs_are_independently_owned() {
+        let template =
+            CString::new("<mjml><mj-body><mj-text>Independent</mj-text></mj-body></mjml>").unwrap();
+        let (mut first, mut second) = (std::ptr::null_mut(), std::ptr::null_mut());
+        assert_eq!(
+            unsafe { mailing_render_mrml_template(template.as_ptr(), &mut first) },
+            0
+        );
+        assert_eq!(
+            unsafe { mailing_render_mrml_template(template.as_ptr(), &mut second) },
+            0
+        );
+        assert!(!first.is_null() && !second.is_null());
+        assert_ne!(first, second);
+        unsafe { free_string(first) };
+        assert!(
+            unsafe { CStr::from_ptr(second) }
+                .to_str()
+                .unwrap()
+                .contains("Independent")
+        );
+        unsafe { free_string(second) };
     }
 }
