@@ -9,7 +9,7 @@
     "audit:translations": "bun ./audit-localizations.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.56.1",
+    "@playwright/test": "1.66.1",
     "acorn": "8.19.0"
   }
 }

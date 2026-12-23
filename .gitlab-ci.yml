@@ -110,7 +110,7 @@ test-playwright:
       command:
         - /bin/sh
         - -c
-        - npmx --yes playwright@1.66.1 run-server --port 3000 --host 0.0.0.0
+        - npx --yes playwright@1.66.1 run-server --port 3000 --host 0.0.0.0
   variables:
     DATABASE_URL: postgres://jinya:jinya@postgres:5432/jinya?sslmode=disable
     DESIGNER_MAILER_HOST: mailer
