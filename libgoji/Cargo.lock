@@ -655,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "compiler"
-version = "1.0.4"
+version = "1.0.7"
 dependencies = [
  "anyhow",
  "grass",
@@ -1042,7 +1042,7 @@ dependencies = [
 
 [[package]]
 name = "dbal"
-version = "1.0.4"
+version = "1.0.7"
 dependencies = [
  "anyhow",
  "log",
@@ -1214,7 +1214,7 @@ dependencies = [
 
 [[package]]
 name = "engine"
-version = "1.0.4"
+version = "1.0.7"
 dependencies = [
  "anyhow",
  "dbal",
@@ -2198,7 +2198,7 @@ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
 name = "libgoji"
-version = "1.0.4"
+version = "1.0.7"
 dependencies = [
  "compiler",
  "engine",
@@ -4536,7 +4536,7 @@ checksum = "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b"
 
 [[package]]
 name = "wasi-bridge"
-version = "1.0.4"
+version = "1.0.7"
 dependencies = [
  "wasmtime",
 ]
