@@ -105,12 +105,12 @@ test-playwright:
       alias: postgres
     - name: $CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX/axllent/mailpit:latest
       alias: mailer
-    - name: mcr.microsoft.com/playwright:latest
+    - name: mcr.microsoft.com/playwright:v1.66.1
       alias: playwright
       command:
         - /bin/sh
         - -c
-        - npx --yes playwright@1.56.1 run-server --port 3000 --host 0.0.0.0
+        - npmx --yes playwright@1.66.1 run-server --port 3000 --host 0.0.0.0
   variables:
     DATABASE_URL: postgres://jinya:jinya@postgres:5432/jinya?sslmode=disable
     DESIGNER_MAILER_HOST: mailer
