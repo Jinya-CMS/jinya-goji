@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites disabled="0" errors="0" failures="0" tests="21" time="0.2">
+ <testsuite name="categoriesToTree" timestamp="2026-12-23T07:56:15" hostname="localhost" time="0.045" errors="0" tests="1" skipped="0" disabled="0" failures="0">
+  <testcase classname="categoriesToTree" name="places categories under their parent even when they appear first" time="0.018" />
+ </testsuite>
+ <testsuite name="prepareCategories" timestamp="2026-12-23T07:56:15" hostname="localhost" time="0.025" errors="0" tests="1" skipped="0" disabled="0" failures="0">
+  <testcase classname="prepareCategories" name="flattens nested categories and adds their nesting levels" time="0.018" />
+ </testsuite>
+ <testsuite name="lightenDarkenColor" timestamp="2026-12-23T07:56:15" hostname="localhost" time="0.02" errors="0" tests="2" skipped="0" disabled="0" failures="0">
+  <testcase classname="lightenDarkenColor" name="adjusts each color channel by the requested amount" time="0.006" />
+  <testcase classname="lightenDarkenColor" name="accepts a hex color without a leading hash" time="0.001" />
+ </testsuite>
+ <testsuite name="getRandomColor" timestamp="2026-12-23T07:56:15" hostname="localhost" time="0.019" errors="0" tests="2" skipped="0" disabled="0" failures="0">
+  <testcase classname="getRandomColor" name="returns a six-digit hex color and pads leading zeroes" time="0.012" />
+  <testcase classname="getRandomColor" name="uses the random value to choose the color" time="0.004" />
+ </testsuite>
+ <testsuite name="getTimestamp" timestamp="2026-12-23T07:56:15" hostname="localhost" time="0.015" errors="0" tests="1" skipped="0" disabled="0" failures="0">
+  <testcase classname="getTimestamp" name="returns a parseable ISO timestamp without a timezone suffix" time="0.012" />
+ </testsuite>
+ <testsuite name="designer events" timestamp="2026-12-23T07:56:15" hostname="localhost" time="0.04" errors="0" tests="4" skipped="0" disabled="0" failures="0">
+  <testcase classname="designer events" name="includes the tag details on a tag event" time="0.003" />
+  <testcase classname="designer events" name="includes submitted values and bubbles from the tag popup" time="0.015" />
+  <testcase classname="designer events" name="creates a bubbling close event for the tag popup" time="0.021" />
+  <testcase classname="designer events" name="carries the editor change value" time="0.001" />
+ </testsuite>
+ <testsuite name="HttpError" timestamp="2026-12-23T07:56:15" hostname="localhost" time="0.011" errors="0" tests="2" skipped="0" disabled="0" failures="0">
+  <testcase classname="HttpError" name="preserves the status and API error details" time="0.003" />
+  <testcase classname="HttpError" name="uses the corresponding HTTP status for each specialized error" time="0.005" />
+ </testsuite>
+ <testsuite name="filterArray" timestamp="2026-12-23T07:56:15" hostname="localhost" time="0.005" errors="0" tests="5" skipped="0" disabled="0" failures="0">
+  <testcase classname="filterArray" name="filters records by the selected fields using case-insensitive word prefixes" time="0.002" />
+  <testcase classname="filterArray" name="returns the original records when the search term is empty" time="0.001" />
+  <testcase classname="filterArray" name="does not match text in the middle of a word" time="0.001" />
+  <testcase classname="filterArray" name="searches every record field when fields are omitted" time="0" />
+  <testcase classname="filterArray" name="matches accented text without requiring the same accent in the search term" time="0.001" />
+ </testsuite>
+ <testsuite name="slugify" timestamp="2026-12-23T07:56:15" hostname="localhost" time="0.014" errors="0" tests="2" skipped="0" disabled="0" failures="0">
+  <testcase classname="slugify" name="normalizes accents and collapses whitespace into hyphens" time="0.011" />
+  <testcase classname="slugify" name="replaces punctuation and collapses adjacent separators" time="0.001" />
+ </testsuite>
+ <testsuite name="getRandomEmoji" timestamp="2026-12-23T07:56:15" hostname="localhost" time="0.006" errors="0" tests="1" skipped="0" disabled="0" failures="0">
+  <testcase classname="getRandomEmoji" name="returns an emoji from the available list" time="0.005" />
+ </testsuite>
+</testsuites>

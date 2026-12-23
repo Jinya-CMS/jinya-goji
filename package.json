@@ -18,6 +18,7 @@
     "designer:stylelint": "stylelint static/designer/**/*.css",
     "designer:format": "prettier static/designer/js static/designer/css static/designer/templates --write",
     "designer:lint": "bun run designer:prettier && bun run designer:eslint && bun run designer:stylelint",
+    "designer:test": "jasmine --config=tests/designer-unit/jasmine.json --random=false",
     "installer:prettier": "prettier static/installer --check",
     "installer:eslint": "eslint -c eslint.config.cjs static/installer/",
     "installer:stylelint": "stylelint static/installer/**/*.css --fix",
@@ -31,6 +32,8 @@
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "globals": "17.15.0",
+    "jasmine": "^7.1.0",
+    "jasmine-reporters": "^2.5.2",
     "prettier": "3.10.3",
     "stylelint": "18.2.0",
     "stylelint-config-standard": "41.1.0"

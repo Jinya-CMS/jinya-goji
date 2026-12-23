@@ -35,7 +35,7 @@ export default defineConfig({
   },
   reporter: [
     ['list'],
-    ['junit', { outputFile: 'test-results/junit.xml' }],
+    ['junit', { outputFile: `test-results/${browserName}-junit.xml` }],
     ['./reporter.mjs', { outputFile: process.env.DESIGNER_REPORT_PATH }],
   ],
   use,

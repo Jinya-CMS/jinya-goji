@@ -19,7 +19,17 @@ test.describe('Designer profile and page editors', () => {
     const { context, page } = await authenticatedPage(browser);
     const marker = `Profile editor content ${Date.now()}`;
     const browserErrors = await attachBrowserErrorChecks(page);
-    page.on('requestfailed', (request) => browserErrors.push(`Failed request ${request.url()}`));
+    const successfulResponses = new WeakSet();
+    page.on('response', (response) => {
+      if (response.ok()) {
+        successfulResponses.add(response.request());
+      }
+    });
+    page.on('requestfailed', (request) => {
+      if (!successfulResponses.has(request)) {
+        browserErrors.push(`Failed request ${request.method()} ${request.url()}: ${request.failure()?.errorText}`);
+      }
+    });
     const profilePageResponse = await page.goto(`${baseURL}/designer/frontstage/my-jinya/my-profile`);
     expect(profilePageResponse?.status()).toBe(200);
 

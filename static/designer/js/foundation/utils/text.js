@@ -12,6 +12,7 @@ export function getRandomEmoji() {
 export function slugify(text) {
   return text
     .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^\w\s-]/g, '-')
     .trim()

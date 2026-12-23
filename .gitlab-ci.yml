@@ -49,7 +49,7 @@ test-go:
   tags:
     - runner-amd64
   services:
-    - name: library/postgres:18-alpine
+    - name: $CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX/library/postgres:18-alpine
       alias: postgres
   variables:
     POSTGRES_DB: jinya
@@ -81,17 +81,31 @@ test-rust:
       - libgoji/target/nextest/ci/junit.xml
     expire_in: 1 week
 
+test-designer:
+  image: $CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX/oven/bun:latest
+  stage: test
+  script:
+    - bun install --frozen-lockfile
+    - bun run designer:test
+  artifacts:
+    when: always
+    reports:
+      junit: tests/designer-unit/test-results/junit.xml
+    paths:
+      - tests/designer-unit/test-results/junit.xml
+    expire_in: 1 week
+
 test-playwright:
   extends: .base-golang
   stage: test
   tags:
     - runner-amd64
   services:
-    - name: library/postgres:18-alpine
+    - name: $CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX/library/postgres:18-alpine
       alias: postgres
-    - name: axllent/mailpit:latest
+    - name: $CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX/axllent/mailpit:latest
       alias: mailer
-    - name: mcr.microsoft.com/playwright:v1.56.1-noble
+    - name: mcr.microsoft.com/playwright:latest
       alias: playwright
       command:
         - /bin/sh
@@ -107,18 +121,15 @@ test-playwright:
     POSTGRES_USER: jinya
     POSTGRES_PASSWORD: jinya
   script:
-    - cd tests/designer && bun install --frozen-lockfile && cd ../.. && just test-playwright "$DESIGNER_BROWSER"
+    - cd tests/designer && bun install --frozen-lockfile && cd ../.. && DESIGNER_REPORT_PATH=out/designer-report-chromium.html just test-playwright chromium && DESIGNER_REPORT_PATH=out/designer-report-firefox.html just test-playwright firefox
   artifacts:
     when: always
     reports:
-      junit: tests/designer/test-results/junit.xml
+      junit: tests/designer/test-results/*-junit.xml
     paths:
-      - out/designer-report.html
-      - tests/designer/test-results/junit.xml
+      - out/designer-report-*.html
+      - tests/designer/test-results/*-junit.xml
     expire_in: 1 week
-  parallel:
-    matrix:
-      - DESIGNER_BROWSER: ["chromium", "firefox"]
 
 build:
   extends: .base-golang

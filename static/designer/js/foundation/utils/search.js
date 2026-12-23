@@ -7,9 +7,7 @@ export function filterArray(array, searchTerm, fields) {
   if (!searchTerm) return array;
 
   return array.filter((item) => {
-    const textToSearch = Object.keys(item)
-      .map((key) => item[key])
-      .join(' ');
+    const textToSearch = (fields ?? Object.keys(item)).map((field) => item[field]).join(' ');
     const segments = Array.from(segmenter.segment(textToSearch));
 
     return segments.some((s) => {

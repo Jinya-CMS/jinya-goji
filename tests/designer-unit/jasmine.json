@@ -1,0 +1,6 @@
+{
+  "spec_dir": "tests/designer-unit",
+  "spec_files": ["**/*.spec.js"],
+  "helpers": ["support/junit-reporter.js"],
+  "random": false
+}

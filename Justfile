@@ -54,7 +54,9 @@ test-go $connection_string="postgres://jinya:jinya@localhost:5339/jinya?sslmode=
 test-rust:
 	cd libgoji && cargo test --workspace
 
-test: test-go test-rust test-themes (test-playwright "chromium") (test-playwright "firefox")
+test: test-go test-rust test-themes
+    just test-playwright chromium
+    just test-playwright firefox
 
 test-playwright browser="chromium": compile-themes
     case {{quote(browser)}} in chromium|firefox) ;; *) printf 'Unsupported browser "%s"; use chromium or firefox.\n' {{quote(browser)}} >&2; exit 2 ;; esac
