@@ -109,9 +109,7 @@ Alpine.data('postsData', () => ({
   },
   async clearPostSections(id = this.selectedPost?.id) {
     if (id !== undefined) {
-      this.pendingCacheWrite = this.pendingCacheWrite
-        .catch(() => {})
-        .then(() => postDatabase.deleteSections(id));
+      this.pendingCacheWrite = this.pendingCacheWrite.catch(() => {}).then(() => postDatabase.deleteSections(id));
       await this.pendingCacheWrite;
     }
   },
