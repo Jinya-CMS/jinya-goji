@@ -55,11 +55,34 @@ async function attachBrowserErrorChecks(page) {
   return errors;
 }
 
+async function authenticatedContext(browser, options = {}) {
+  if (!process.env.PW_TEST_CONNECT_WS_ENDPOINT) {
+    return browser.newContext({ ...options, storageState });
+  }
+
+  const state = JSON.parse(await fs.readFile(storageState, 'utf8'));
+  const context = await browser.newContext(options);
+  await context.addCookies(state.cookies.map((cookie) => {
+    const { domain, path, ...cookieOptions } = cookie;
+    delete cookieOptions.expires;
+    return {
+      ...cookieOptions,
+      url: cookie.url ?? `${cookie.secure ? 'https' : 'http'}://${domain.replace(/^\./, '')}${path ?? '/'}`,
+    };
+  }));
+  if (state.origins.length) {
+    await context.addInitScript((origins) => {
+      const originState = origins.find(({ origin }) => origin === window.location.origin);
+      for (const { name, value } of originState?.localStorage ?? []) {
+        window.localStorage.setItem(name, value);
+      }
+    }, state.origins);
+  }
+  return context;
+}
+
 async function authenticatedPage(browser) {
-  const context = await browser.newContext({
-    storageState,
-    permissions: ['notifications'],
-  });
+  const context = await authenticatedContext(browser, { permissions: ['notifications'] });
   return { context, page: await context.newPage() };
 }
 
@@ -258,9 +281,10 @@ async function renderedTranslationProblems(page, language) {
     const dictionary = await dictionaryResponse.json();
     const issues = [];
     for (const element of document.querySelectorAll('*')) {
+      const localizedAttributes = [...element.attributes].filter((attribute) => attribute.name.startsWith('x-localize:'));
+      if (!localizedAttributes.length) continue;
       if (!element.getClientRects().length) continue;
-      for (const attribute of element.attributes) {
-        if (!attribute.name.startsWith('x-localize:')) continue;
+      for (const attribute of localizedAttributes) {
         const localizedAttribute = attribute.name.slice('x-localize:'.length);
         const modifier = ['title', 'placeholder', 'picker', 'html'].find((name) => localizedAttribute.endsWith(`.${name}`));
         const rawKey = modifier ? localizedAttribute.slice(0, -modifier.length - 1) : localizedAttribute;
@@ -296,4 +320,4 @@ export async function prepareAuthenticatedStorage(baseURL) {
   }
 }
 
-export { root, storageState, databaseUrl, email, password, waitForTwoFactorCode, attachBrowserErrorChecks, authenticatedPage, exposeShadowRootsToPlaywright, uploadImage, createImageFixture, galleryFileIds, createGalleryFixture, readIndexedDb, waitForLoginOutcome, lookup, computedLocalizationKeys, allComputedLocalizationKeys, translationReferences, translationReferenceInventory, routes, creationDialogs, renderedTranslationProblems, english, german };
+export { root, storageState, databaseUrl, email, password, waitForTwoFactorCode, attachBrowserErrorChecks, authenticatedContext, authenticatedPage, exposeShadowRootsToPlaywright, uploadImage, createImageFixture, galleryFileIds, createGalleryFixture, readIndexedDb, waitForLoginOutcome, lookup, computedLocalizationKeys, allComputedLocalizationKeys, translationReferences, translationReferenceInventory, routes, creationDialogs, renderedTranslationProblems, english, german };

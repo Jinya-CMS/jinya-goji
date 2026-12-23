@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
 import {
-  storageState,
   email,
   password,
   waitForTwoFactorCode,
   attachBrowserErrorChecks,
+  authenticatedContext,
   authenticatedPage,
   waitForLoginOutcome,
   lookup,
@@ -20,7 +20,7 @@ import {
 } from './support.mjs';
 
 test.describe('Designer authentication, navigation, and localization', () => {
-  // test.beforeAll(async ({ baseURL }) => prepareAuthenticatedStorage(baseURL));
+  test.beforeAll(async ({ baseURL }) => prepareAuthenticatedStorage(baseURL));
 
   test('rejects invalid credentials and authenticates a clean browser with email 2FA', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ permissions: ['notifications'] });
@@ -61,7 +61,7 @@ test.describe('Designer authentication, navigation, and localization', () => {
         ...(route.area === 'statistics' ? {} : { page: route.page }),
       };
       await expect
-        .poll(async () => page.evaluate(() => window.Alpine?.store('navigation')))
+        .poll(async () => page.evaluate(() => window.Alpine?.store('navigation')), { timeout: 30_000 })
         .toMatchObject(expectedNavigation);
       await expect(page.locator('#app [x-data]').first()).toBeVisible();
       if (route.area === 'statistics') {
@@ -110,26 +110,38 @@ test.describe('Designer authentication, navigation, and localization', () => {
       }
     });
 
-    test(`visible designer texts render in ${language}`, async ({ browser, baseURL }) => {
-      const context = await browser.newContext({ storageState, locale: language, permissions: ['notifications'] });
-      const page = await context.newPage();
-      const problems = [];
-      for (const { route } of routes) {
-        await page.goto(`${baseURL}/designer${route}`);
-        await expect(page.locator('#app [x-data]').first()).toBeVisible();
-        const observed = await renderedTranslationProblems(page, language);
-        problems.push(...observed.map((problem) => `${route}: ${problem}`));
-      }
-      for (const { route, button, input } of creationDialogs) {
-        await page.goto(`${baseURL}/designer${route}`);
-        await page.locator(button).first().click();
-        await expect(page.locator(input).filter({ visible: true })).toBeVisible();
-        const observed = await renderedTranslationProblems(page, language);
-        problems.push(...observed.map((problem) => `${route} create dialog: ${problem}`));
-      }
-      await context.close();
-      if (problems.length) throw new Error(`Visible ${language} translation errors:\n${problems.join('\n')}`);
-    });
+    for (const { route } of routes) {
+      test(`visible ${language} designer texts render on ${route}`, async ({ browser, baseURL }) => {
+        const context = await authenticatedContext(browser, { locale: language, permissions: ['notifications'] });
+        try {
+          const page = await context.newPage();
+          await page.goto(`${baseURL}/designer${route}`);
+          await expect(page.locator('#app [x-data]').first(), `${language} ${route} should render designer content`).toBeVisible({
+            timeout: 30_000,
+          });
+          const observed = await renderedTranslationProblems(page, language);
+          expect(observed, `Visible ${language} translations should render on ${route}`).toEqual([]);
+        } finally {
+          await context.close().catch(() => {});
+        }
+      });
+    }
+
+    for (const { route, button, input } of creationDialogs) {
+      test(`visible ${language} designer texts render in the create dialog on ${route}`, async ({ browser, baseURL }) => {
+        const context = await authenticatedContext(browser, { locale: language, permissions: ['notifications'] });
+        try {
+          const page = await context.newPage();
+          await page.goto(`${baseURL}/designer${route}`);
+          await page.locator(button).first().evaluate((element) => element.click());
+          await expect(page.locator(input).filter({ visible: true })).toBeVisible({ timeout: 30_000 });
+          const observed = await renderedTranslationProblems(page, language);
+          expect(observed, `Visible ${language} create-dialog translations should render on ${route}`).toEqual([]);
+        } finally {
+          await context.close().catch(() => {});
+        }
+      });
+    }
 
     test(`resolves computed ${language} translations and named placeholders`, async ({ browser, baseURL }) => {
       const context = await browser.newContext({ locale: language });

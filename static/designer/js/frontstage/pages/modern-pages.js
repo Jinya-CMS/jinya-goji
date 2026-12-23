@@ -27,6 +27,7 @@ Alpine.data('modernPagesData', () => ({
   sections: [],
   selectedPage: null,
   pendingCacheWrite: Promise.resolve(),
+  lastSavedSections: null,
   galleries: [],
   searchTerm: '',
   toastId: null,
@@ -138,6 +139,11 @@ Alpine.data('modernPagesData', () => ({
     if (this.selectedPage) {
       const pageId = this.selectedPage.id;
       const sections = this.cleanSections(Alpine.raw(this.sections), pageId);
+      if (this.lastSavedSections?.pageId === pageId && this.sectionsEqual(sections, this.lastSavedSections.sections)) {
+        await this.clearPageSections();
+        return;
+      }
+
       this.pendingCacheWrite = this.pendingCacheWrite
         .catch(() => {})
         .then(() => modernPageDatabase.saveSections(pageId, sections));
@@ -146,8 +152,11 @@ Alpine.data('modernPagesData', () => ({
   },
   async clearPageSections() {
     if (this.selectedPage) {
+      const pageId = this.selectedPage.id;
+      this.pendingCacheWrite = this.pendingCacheWrite
+        .catch(() => {})
+        .then(() => modernPageDatabase.deleteSections(pageId));
       await this.pendingCacheWrite;
-      await modernPageDatabase.deleteSections(this.selectedPage.id);
     }
   },
   async getPageSections(id) {
@@ -230,15 +239,20 @@ Alpine.data('modernPagesData', () => ({
     dismissToast(this.toastId);
     try {
       await this.pendingCacheWrite;
+      const pageId = this.selectedPage.id;
+      const sections = this.cleanSections(Alpine.raw(this.sections), pageId);
       await updateModernPageSections(
-        this.selectedPage.id,
-        this.sections.map((item) => ({
+        pageId,
+        sections.map((item) => ({
           ...item,
           gallery: item.gallery?.id,
           file: item.file?.id,
         })),
       );
-      await this.clearPageSections();
+      this.lastSavedSections = { pageId, sections };
+      if (this.sectionsEqual(this.cleanSections(Alpine.raw(this.sections), pageId), sections)) {
+        await this.clearPageSections();
+      }
       this.toastId = positiveToast({
         title: localize({ key: 'pages.modern.designer.success.title' }),
         message: localize({ key: 'pages.modern.designer.success.message' }),

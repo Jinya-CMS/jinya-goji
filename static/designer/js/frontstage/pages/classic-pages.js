@@ -21,6 +21,7 @@ Alpine.data('classicPagesData', () => ({
   pages: [],
   selectedPage: null,
   content: null,
+  selectingPage: false,
   pendingCacheWrite: Promise.resolve(),
   searchTerm: '',
   toastId: null,
@@ -67,23 +68,30 @@ Alpine.data('classicPagesData', () => ({
     }
 
     const savedPage = await this.getSavedPage(page.id);
-    this.selectedPage = page;
-    this.content = page.content;
+    this.selectingPage = true;
+    try {
+      this.selectedPage = page;
 
-    if (!savedPage || savedPage.content === page.content) {
-      await this.deleteSavedPage(page.id);
-    } else {
-      const confirmed = await confirm({
-        title: localize({ key: 'pages.classic.load.title' }),
-        message: localize({ key: 'pages.classic.load.message' }),
-        declineLabel: localize({ key: 'pages.classic.load.decline' }),
-        approveLabel: localize({ key: 'pages.classic.load.approve' }),
-      });
-      if (confirmed) {
-        this.content = savedPage.content;
-      } else {
+      if (!savedPage || savedPage.content === page.content) {
+        this.content = page.content;
         await this.deleteSavedPage(page.id);
+      } else {
+        const confirmed = await confirm({
+          title: localize({ key: 'pages.classic.load.title' }),
+          message: localize({ key: 'pages.classic.load.message' }),
+          declineLabel: localize({ key: 'pages.classic.load.decline' }),
+          approveLabel: localize({ key: 'pages.classic.load.approve' }),
+        });
+        if (confirmed) {
+          this.content = savedPage.content;
+        } else {
+          this.content = page.content;
+          await this.deleteSavedPage(page.id);
+        }
       }
+    } finally {
+      await new Promise((resolve) => this.$nextTick(resolve));
+      this.selectingPage = false;
     }
   },
   getSavedPage(id) {
@@ -94,6 +102,10 @@ Alpine.data('classicPagesData', () => ({
     return classicPageDatabase.deleteChangedPage(id);
   },
   updateContent(event) {
+    if (this.selectingPage) {
+      return;
+    }
+
     this.content = event.target.value;
     this.savePageContent();
   },

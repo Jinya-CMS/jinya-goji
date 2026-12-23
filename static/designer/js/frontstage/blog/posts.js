@@ -34,6 +34,7 @@ Alpine.data('postsData', () => ({
   selectedPost: null,
   sections: [],
   pendingCacheWrite: Promise.resolve(),
+  lastSavedSections: null,
   galleries: [],
   hasMessage: false,
   searchTerm: '',
@@ -95,6 +96,11 @@ Alpine.data('postsData', () => ({
     if (this.selectedPost) {
       const postId = this.selectedPost.id;
       const sections = this.cleanSections(Alpine.raw(this.sections), postId);
+      if (this.lastSavedSections?.postId === postId && this.sectionsEqual(sections, this.lastSavedSections.sections)) {
+        await this.clearPostSections(postId);
+        return;
+      }
+
       this.pendingCacheWrite = this.pendingCacheWrite
         .catch(() => {})
         .then(() => postDatabase.saveSections(postId, sections));
@@ -103,8 +109,10 @@ Alpine.data('postsData', () => ({
   },
   async clearPostSections(id = this.selectedPost?.id) {
     if (id !== undefined) {
+      this.pendingCacheWrite = this.pendingCacheWrite
+        .catch(() => {})
+        .then(() => postDatabase.deleteSections(id));
       await this.pendingCacheWrite;
-      await postDatabase.deleteSections(id);
     }
   },
   async getPostSections(id) {
@@ -436,15 +444,19 @@ Alpine.data('postsData', () => ({
     try {
       await this.pendingCacheWrite;
       const postId = this.selectedPost.id;
+      const sections = this.cleanSections(Alpine.raw(this.sections), postId);
       await updateBlogPostSections(
         postId,
-        this.sections.map((item) => ({
+        sections.map((item) => ({
           ...item,
           gallery: item.gallery?.id,
           file: item.file?.id,
         })),
       );
-      await this.clearPostSections(postId);
+      this.lastSavedSections = { postId, sections };
+      if (this.sectionsEqual(this.cleanSections(Alpine.raw(this.sections), postId), sections)) {
+        await this.clearPostSections(postId);
+      }
       if (!this.selectedPost.public) {
         const confirmation = await confirm({
           title: localize({ key: 'blog.posts.publish.title' }),

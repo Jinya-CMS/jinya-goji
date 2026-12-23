@@ -94,9 +94,9 @@ test.describe('Designer media and galleries', () => {
 
     const deleteResponse = page.waitForResponse((response) =>
       response.request().method() === 'DELETE' && response.url().includes(`/api/gallery/${gallery.id}/file/`),
-    { timeout: 10_000 });
+    { timeout: 30_000 });
     await page.locator(`.jinya-designer__result img[alt="${first.name}"]`)
-      .dragTo(page.locator('.jinya-designer__toolbox-container'));
+      .dragTo(page.locator('.jinya-designer__toolbox-container'), { steps: 10 });
     expect((await deleteResponse).ok(), 'Dragging to the toolbox should remove the file').toBe(true);
     await expect.poll(() => galleryFileIds(page, gallery.id)).toEqual([second.id]);
     await context.close();

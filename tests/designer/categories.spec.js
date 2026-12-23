@@ -15,6 +15,7 @@ test.describe('Designer categories and create-form validation', () => {
       await form.locator('button[type="submit"]').click();
       expect(await field.evaluate((element) => element.validity.valueMissing)).toBe(true);
       await expect(form).toBeVisible();
+      await field.evaluate((element) => element.blur());
       await form.locator('.cosmo-modal__button-bar button[type="button"]').first().click();
       await expect(form).not.toBeVisible();
       await context.close();

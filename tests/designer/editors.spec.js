@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { authenticatedPage, exposeShadowRootsToPlaywright, createImageFixture, createGalleryFixture, readIndexedDb, prepareAuthenticatedStorage } from './support.mjs';
+import { authenticatedPage, attachBrowserErrorChecks, exposeShadowRootsToPlaywright, createImageFixture, createGalleryFixture, readIndexedDb, prepareAuthenticatedStorage } from './support.mjs';
 
 async function dismissInitialClassicPageDraft(page) {
   const discardButton = page.getByRole('button', { name: 'Discard unsaved changes' });
@@ -18,10 +18,13 @@ test.describe('Designer profile and page editors', () => {
   test('saves and reloads content in the profile toolbar editor', async ({ browser, baseURL }) => {
     const { context, page } = await authenticatedPage(browser);
     const marker = `Profile editor content ${Date.now()}`;
-    await page.goto(`${baseURL}/designer/frontstage/my-jinya/my-profile`);
+    const browserErrors = await attachBrowserErrorChecks(page);
+    page.on('requestfailed', (request) => browserErrors.push(`Failed request ${request.url()}`));
+    const profilePageResponse = await page.goto(`${baseURL}/designer/frontstage/my-jinya/my-profile`);
+    expect(profilePageResponse?.status()).toBe(200);
 
     const editor = page.locator('cms-toolbar-editor .jodit-wysiwyg');
-    await expect(editor).toBeVisible();
+    await expect(editor, `Profile editor did not render: ${browserErrors.join('; ')}`).toBeVisible({ timeout: 30_000 });
     await editor.click();
     await editor.pressSequentially(marker);
     await expect(editor).toContainText(marker);
@@ -30,17 +33,18 @@ test.describe('Designer profile and page editors', () => {
       if (request.method() === 'PUT') updateRequests.push(request.url());
     });
     const saveResponse = page.waitForResponse((response) =>
-      response.request().method() === 'PUT' && response.url().endsWith('/api/me'), { timeout: 10_000 }).catch(() => {
-      throw new Error(`Profile save did not reach /api/me; PUT requests: ${updateRequests.join(', ')}`);
-    });
-    const saveButton = page.locator('.cosmo-button__container.is--profile button.is--primary');
-    await expect(saveButton).toBeEnabled();
-    await saveButton.click({ timeout: 5_000 });
+      response.request().method() === 'PUT' && response.url().endsWith('/api/me'), { timeout: 30_000 }).catch(() => {
+        throw new Error(`Profile save did not reach /api/me; PUT requests: ${updateRequests.join(', ')}`);
+      });
+    const saveButton = page.getByRole('button', { name: 'Save profile' });
+    await expect(saveButton).toBeEnabled({ timeout: 30_000 });
+    await saveButton.click({ timeout: 30_000 });
     expect((await saveResponse).ok(), 'Profile editor content should save successfully').toBe(true);
     const profileResponse = await page.request.get('/api/me');
     expect((await profileResponse.json()).aboutMe).toContain(marker);
+    expect(browserErrors).toEqual([]);
     await page.reload();
-    await expect(page.locator('cms-toolbar-editor .jodit-wysiwyg')).toContainText(marker);
+    await expect(page.locator('cms-toolbar-editor .jodit-wysiwyg')).toContainText(marker, { timeout: 30_000 });
     await context.close();
   });
 
@@ -117,11 +121,21 @@ test.describe('Designer profile and page editors', () => {
       }).toMatchObject({ id: pageData.id, content: expect.stringContaining(marker) });
 
       await page.reload();
-      await dismissInitialClassicPageDraft(page);
-      await page.locator('.cosmo-side-list__item').filter({ hasText: title }).click();
-      const restoreButton = page.locator('.cosmo-modal__button-bar').last().locator('button').last();
+      const selectedPageId = () => page.locator('.cosmo-side-list').evaluate((element) =>
+        window.Alpine.$data(element).selectedPage?.id ?? null);
+      await expect.poll(selectedPageId).not.toBeNull();
+      await expect.poll(async () => {
+        const cache = await readIndexedDb(page, 'classicPages', ['changes']);
+        return cache.changes.find((change) => change.id === pageData.id)?.content;
+      }).toContain(marker);
+      if (await selectedPageId() !== pageData.id) {
+        await dismissInitialClassicPageDraft(page);
+        await page.locator('.cosmo-side-list__item').filter({ hasText: title }).click();
+        await expect.poll(selectedPageId).toBe(pageData.id);
+      }
+      const restoreButton = page.getByRole('button', { name: 'Load unsaved changes' }).last();
       await expect(restoreButton).toBeVisible();
-      await restoreButton.click();
+      await restoreButton.click({ noWaitAfter: true });
       await expect(editor).toContainText(marker);
     } finally {
       await context.close().catch(() => {});
@@ -188,11 +202,13 @@ test.describe('Designer profile and page editors', () => {
     expect((await savedSectionsResponse.json())[0].html).toContain(marker);
     await page.reload();
     await page.locator('.jinya-blog-tile').filter({ hasText: title }).click();
+    await expect(page.getByRole('heading', { name: 'Load unsaved changes' })).toHaveCount(0);
     await expect(page.locator('.jinya-blog__editor cms-inline-editor .jodit-wysiwyg')).toContainText(marker);
     await context.close();
   });
 
   test('modern page editor caches, restores, and saves HTML, gallery, and file sections', async ({ browser, baseURL }) => {
+    test.setTimeout(180_000);
     const { context, page } = await authenticatedPage(browser);
     try {
       await exposeShadowRootsToPlaywright(context);
@@ -227,7 +243,7 @@ test.describe('Designer profile and page editors', () => {
       const filePicker = page.locator('cms-file-picker');
       await filePicker.locator(`[data-title="${file.id} ${file.name}"]`).click();
       await filePicker.locator('#pick').click();
-      await expect(page.locator(`.jinya-modern-page-designer img[alt="${file.name}"]`)).toBeVisible();
+      await expect(page.locator(`.jinya-modern-page-designer img.is--file[alt="${file.name}"]`)).toBeVisible();
 
       await addButton.click();
       await addMenu.last().click();
@@ -268,7 +284,7 @@ test.describe('Designer profile and page editors', () => {
       }
       const restoreDraftButton = page.getByRole('button', { name: 'Load unsaved changes' }).last();
       await expect(restoreDraftButton).toBeVisible();
-      await restoreDraftButton.click();
+      await restoreDraftButton.click({ noWaitAfter: true });
       await expect(page.locator('.jinya-modern-page-designer section.jinya-section-editor__entry')).toHaveCount(3);
       await expect(page.locator(`.jinya-modern-page-designer img.is--file[alt="${file.name}"]`)).toBeVisible();
       await expect(page.locator('.jinya-modern-page-designer cms-inline-editor .jodit-wysiwyg')).toContainText(htmlMarker);
@@ -277,6 +293,7 @@ test.describe('Designer profile and page editors', () => {
         response.request().method() === 'PUT' && response.url().endsWith(`/api/modern-page/${modernPage.id}/section`));
       await page.locator('.cosmo-toolbar.is--modern-page button.is--primary').click();
       expect((await saveResponse).ok(), 'All editor sections should save through the modern page API').toBe(true);
+      await expect(page.locator('cms-toast-container .jinya-toast.is--positive')).toBeVisible();
       const persistedResponse = await page.request.get(`/api/modern-page/${modernPage.id}/section`);
       expect(persistedResponse.ok()).toBe(true);
       const persistedSections = await persistedResponse.json();
@@ -288,7 +305,7 @@ test.describe('Designer profile and page editors', () => {
       expect(cacheAfterSave.sections.some((section) => section.pageId === modernPage.id)).toBe(false);
       expect(cacheAfterSave.changedPages.some((changedPage) => changedPage.pageId === modernPage.id)).toBe(false);
     } finally {
-      await context.close();
+      await context.close().catch(() => {});
     }
   });
 

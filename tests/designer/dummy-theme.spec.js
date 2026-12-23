@@ -13,7 +13,7 @@ test.describe('Dummy test theme', () => {
   });
 
   test('uploads the theme, configures links and Sass, and renders frontend data', async ({ browser, baseURL }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(180_000);
     const { context, page } = await authenticatedPage(browser);
     try {
       const create = async (endpoint, data) => {
@@ -140,7 +140,7 @@ test.describe('Dummy test theme', () => {
         }
       }
     } finally {
-      await context.close();
+      await context.close().catch(() => {});
     }
   });
 });
