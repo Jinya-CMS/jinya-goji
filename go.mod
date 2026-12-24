@@ -14,7 +14,7 @@ require (
 	github.com/medama-io/go-useragent v1.2.5
 	github.com/pquerna/otp v1.5.0
 	github.com/sgtdi/fswatcher v1.3.0
-	github.com/spf13/cast v1.10.0
+	github.com/spf13/cast v1.11.0
 	github.com/wneessen/go-mail v0.8.2
 	golang.org/x/crypto v0.62.0
 	golang.org/x/text v0.45.0
