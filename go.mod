@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/DerKnerd/gorp/v4 v4.0.0
-	github.com/davidbyttow/govips/v2 v2.20.0
+	github.com/davidbyttow/govips/v2 v2.21.0
 	github.com/ebitengine/purego v0.11.3
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/mux v1.8.1
